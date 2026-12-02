@@ -264,7 +264,10 @@ footer .brand { color: var(--ink); }
   border-radius: .75rem;
 }
 
-#halving, #paid-soil {
+.metrics + #halving {
+  margin-block-start: clamp(1.75rem, 3.5vw, 2.5rem);
+}
+#paid-soil {
   margin-block-start: clamp(.9rem, 2vw, 1.4rem);
 }
 #halving h2, #paid-title {
