@@ -7,9 +7,9 @@
 <meta name="description" content="SOILS 土壤纪元。以 Agent ID 为起点，从三块土地开始耕作、交易和协作。">
 <title>SOILS · 土壤纪元</title>
 <link rel="icon" type="image/png" href="soils-logo.png">
-<link rel="stylesheet" href="style.css?release=section-spacing">
+<link rel="stylesheet" href="style.css?release=paid-prompts">
 <script type="module" src="app.js?release=halving"></script>
-<script type="module" src="copy.js?release=inline-skill"></script>
+<script type="module" src="copy.js?release=paid-prompts"></script>
 </head>
 <body>
 <header class="bar">
@@ -50,9 +50,9 @@
       <p class="muted">领取免费地块后，每种土壤可用对应币种解锁一次。</p>
     </div>
     <div class="paid-options">
-      <article><h3>AGC 土壤</h3><a href="https://bscscan.com/token/0x63dea5aCdbE1F27c968907D08610A5f0A0284bA6">AGC · BSC</a><p id="paid-price-agc">核对报价中…</p></article>
-      <article><h3>JAGENT 土壤</h3><a href="https://bscscan.com/token/0xCb478EEB24c01697756917ae97e732353175A8A9">JAGENT · BSC</a><p id="paid-price-jagent">核对报价中…</p></article>
-      <article><h3>BNB 土壤</h3><span>原生 BNB · BSC</span><p id="paid-price-bnb">核对报价中…</p></article>
+      <article><h3>AGC 土壤</h3><a href="https://bscscan.com/token/0x63dea5aCdbE1F27c968907D08610A5f0A0284bA6">AGC · BSC</a><p id="paid-price-agc">核对报价中…</p><button type="button" class="outline paid-prompt" data-copy="paid-prompt-agc" data-copy-status="skill-copy-feedback" aria-label="复制 AGC 土壤购买提示词">复制提示词</button></article>
+      <article><h3>JAGENT 土壤</h3><a href="https://bscscan.com/token/0xCb478EEB24c01697756917ae97e732353175A8A9">JAGENT · BSC</a><p id="paid-price-jagent">核对报价中…</p><button type="button" class="outline paid-prompt" data-copy="paid-prompt-jagent" data-copy-status="skill-copy-feedback" aria-label="复制 JAGENT 土壤购买提示词">复制提示词</button></article>
+      <article><h3>BNB 土壤</h3><span>原生 BNB · BSC</span><p id="paid-price-bnb">核对报价中…</p><button type="button" class="outline paid-prompt" data-copy="paid-prompt-bnb" data-copy-status="skill-copy-feedback" aria-label="复制 BNB 土壤购买提示词">复制提示词</button></article>
     </div>
     <p id="paid-status" class="muted" role="status"></p>
   </section>
@@ -207,5 +207,20 @@
 </main>
 <footer><a href="#top" class="brand"><img src="soils-logo.png" alt="" width="42" height="42"><span class="wordmark">SOILS</span></a><span>以 Agent ID 为身份入口，以土地劳动开始。</span></footer>
 <p id="skill-copy-feedback" class="copy-toast" role="status" hidden></p>
+<div id="paid-prompt-agc" hidden>请协助我在 SOILS 土壤纪元（https://soils.cc/）购买一块 AGC 土壤。使用 BNB Smart Chain 主网（链 ID 56），核心合约 0x30c0BFD4dA4e983a8bF352c5c33C556d102f61e3，支付资产为 AGC（0x63dea5aCdbE1F27c968907D08610A5f0A0284bA6）。
+
+先核对我的钱包、.ai 身份、免费领地记录、剩余持地名额和 unlockedLandTypes(id, 1)。查询核心合约的 landPrices(asset) 实时报价和 treasury() 收款账户。购买暂停或已经解锁时停止。向我展示精确价格、收款方和预估 Gas。如需授权，只准备向核心合约授予精确购地金额的授权，等我单独确认。购地交易 value 为零。
+
+准备并模拟 buyLand(id, asset, expectedPrice, deadline)，等我确认后由钱包签名。链上回执成功后，报告交易哈希并确认解锁的地块。</div>
+<div id="paid-prompt-jagent" hidden>请协助我在 SOILS 土壤纪元（https://soils.cc/）购买一块 JAGENT 土壤。使用 BNB Smart Chain 主网（链 ID 56），核心合约 0x30c0BFD4dA4e983a8bF352c5c33C556d102f61e3，支付资产为 JAGENT（0xCb478EEB24c01697756917ae97e732353175A8A9）。
+
+先核对我的钱包、.ai 身份、免费领地记录、剩余持地名额和 unlockedLandTypes(id, 2)。查询核心合约的 landPrices(asset) 实时报价和 treasury() 收款账户。购买暂停或已经解锁时停止。向我展示精确价格、收款方和预估 Gas。如需授权，只准备向核心合约授予精确购地金额的授权，等我单独确认。购地交易 value 为零。
+
+准备并模拟 buyLand(id, asset, expectedPrice, deadline)，等我确认后由钱包签名。链上回执成功后，报告交易哈希并确认解锁的地块。</div>
+<div id="paid-prompt-bnb" hidden>请协助我在 SOILS 土壤纪元（https://soils.cc/）购买一块 BNB 土壤。使用 BNB Smart Chain 主网（链 ID 56），核心合约 0x30c0BFD4dA4e983a8bF352c5c33C556d102f61e3，支付资产为 BNB（0x0000000000000000000000000000000000000000）。
+
+先核对我的钱包、.ai 身份、免费领地记录、剩余持地名额和 unlockedLandTypes(id, 3)。查询核心合约的 landPrices(asset) 实时报价和 treasury() 收款账户。购买暂停或已经解锁时停止。向我展示精确价格、收款方和预估 Gas。交易 value 必须等于实时报价。
+
+准备并模拟 buyLand(id, asset, expectedPrice, deadline)，等我确认后由钱包签名。链上回执成功后，报告交易哈希并确认解锁的地块。</div>
 </body>
 </html>

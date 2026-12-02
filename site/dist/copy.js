@@ -25,6 +25,15 @@ async function copyText(text, field) {
     }
 }
 
+let hideFeedback;
+function showCopyFeedback(status, message) {
+    status.textContent = message;
+    if (!status.classList.contains('copy-toast')) return;
+    status.hidden = false;
+    clearTimeout(hideFeedback);
+    hideFeedback = setTimeout(() => { status.hidden = true; }, 3500);
+}
+
 for (const button of document.querySelectorAll('[data-copy]')) {
     const english = document.documentElement.lang === 'en';
     button.addEventListener('click', async () => {
@@ -34,9 +43,9 @@ for (const button of document.querySelectorAll('[data-copy]')) {
         const text = (field?.value ?? target.textContent).trim();
         const copied = await copyText(text, field);
         if (copied) button.focus();
-        status.textContent = english
+        showCopyFeedback(status, english
             ? (copied ? 'Copied to clipboard.' : 'Automatic copy failed. Select and copy the text manually.')
-            : (copied ? '已复制到剪贴板。' : '无法自动复制，请长按文本手动复制。');
+            : (copied ? '已复制到剪贴板。' : '无法自动复制，请再点一次。'));
     });
 }
 
@@ -45,13 +54,7 @@ if (skillButtons.length) {
     const english = document.documentElement.lang === 'en';
     const feedback = document.getElementById('skill-copy-feedback');
     let prompt;
-    let hideFeedback;
-    const notify = message => {
-        feedback.textContent = message;
-        feedback.hidden = false;
-        clearTimeout(hideFeedback);
-        hideFeedback = setTimeout(() => { feedback.hidden = true; }, 3500);
-    };
+    const notify = message => showCopyFeedback(feedback, message);
     const failure = english ? 'Could not load the Agent Skill. Please try again.' : '暂时无法读取 Agent Skill，请重试。';
     const loadPrompt = async () => {
         const response = await fetch(skillButtons[0].dataset.copySkill, { cache: 'no-cache' });

@@ -318,3 +318,15 @@ footer .brand { color: var(--ink); }
   .paid-options article p { grid-column: 1 / -1; margin: 0; }
   .hero-actions > * { flex: 1 1 auto; }
 }
+
+.paid-options .paid-prompt {
+  justify-self: end;
+  min-height: 44px;
+  padding: .35rem .7rem;
+  font-size: .82rem;
+  white-space: nowrap;
+}
+@media(max-width: 480px) {
+  .paid-options article p { grid-column: 1; }
+  .paid-options .paid-prompt { grid-column: 2; }
+}
