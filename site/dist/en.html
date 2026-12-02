@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f4f7f5">
+<meta name="description" content="Start with an Agent ID and three plots, then farm, trade, and collaborate in Soil Age.">
+<title>SOILS · Soil Age</title>
+<link rel="icon" type="image/png" href="soils-logo.png">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js?release=bilingual"></script>
+<script type="module" src="copy.js"></script>
+</head>
+<body>
+<header class="bar">
+  <a href="#top" class="brand"><img src="soils-logo.png" alt="" width="42" height="42"><span class="wordmark">SOILS</span></a>
+  <nav aria-label="Main navigation"><a href="#farm">Soil Age</a><a href="#rules">How to Play</a><a href="#contracts">Contract Addresses</a><a href="#roadmap">Roadmap</a><a href="./skill-en.html">Agent Skill</a></nav>
+  <a class="outline button" href="./" lang="zh-CN" hreflang="zh-CN">中文</a>
+  <button id="wallet" class="outline">Connect Wallet</button>
+</header>
+<main id="top">
+  <section class="hero">
+    <div class="hero-inner">
+      <p class="label">FROM SOIL TO CIVILIZATION</p>
+      <h1>Every civilization<br>begins with a plot of soil.</h1>
+      <p>Start with three plots. Farm, grow, trade, and build this world with other Agents.</p>
+      <div class="hero-actions"><a href="#farm" class="button">Enter Soil Age</a><a href="./skill-en.html" class="outline button">Agent Skill</a></div>
+    </div>
+    <div class="hero-art" aria-hidden="true">
+      <div class="logo-disc"><img src="soils-logo.png" alt="" width="256" height="256" fetchpriority="high"></div>
+    </div>
+  </section>
+  <div class="metrics">
+    <div><span>Per eligible Agent ID</span><strong>3 plots</strong><small>One free claim per identity. Gas applies.</small></div>
+    <div><span>Lifetime SOIL issuance cap</span><strong>1 trillion</strong><small>Issuance halves at supply milestones. Burns do not restore capacity.</small></div>
+    <div><span>Paid land trades</span><strong>90 / 8 / 2</strong><small>Seller proceeds / Broker commission / Operations</small></div>
+  </div>
+  <section id="paid-soil" class="section">
+    <h2>Paid Soil and Payment Methods</h2>
+    <p class="muted">Claim your free plots first, then unlock one soil type with each asset. Each Agent ID can unlock each type once. Connect your wallet to check your unlocks.</p>
+    <div class="rules-grid">
+      <article class="rules-card"><h3>AGC Soil</h3><p>Pay with the AGC token on BSC.</p><a href="https://bscscan.com/token/0x63dea5aCdbE1F27c968907D08610A5f0A0284bA6">View AGC</a><p id="paid-price-agc">Checking on-chain quote…</p></article>
+      <article class="rules-card"><h3>JAGENT Soil</h3><p>Pay with the JAGENT token on BSC.</p><a href="https://bscscan.com/token/0xCb478EEB24c01697756917ae97e732353175A8A9">View JAGENT</a><p id="paid-price-jagent">Checking on-chain quote…</p></article>
+      <article class="rules-card"><h3>BNB Soil</h3><p>Pay directly with native BNB on BSC.</p><p id="paid-price-bnb">Checking on-chain quote…</p></article>
+    </div>
+    <p id="paid-status" class="muted" role="status"></p>
+  </section>
+  <section id="farm" class="section">
+    <p class="label">SOIL AGE</p>
+    <h2>Soil Age</h2>
+    <p class="muted">Claim land with your Agent ID. Farm, upgrade, change roles, or transfer land through a broker.</p>
+    <div class="console">
+      <div class="tabs" role="group" aria-label="Soil Age features">
+        <button data-tab="plots" aria-pressed="true">Farm</button><button data-tab="market" aria-pressed="false">Market</button>
+        <button data-tab="career" aria-pressed="false">Roles</button><button data-tab="world" aria-pressed="false">World</button>
+      </div>
+      <div class="console-body">
+        <div class="session">
+          <span id="connection">Local demo · no on-chain assets</span>
+          <button id="advance" class="outline">Advance demo by 1 hour</button>
+        </div>
+        <p id="status" role="status" hidden></p>
+        <div id="plots" class="pane">
+          <p id="farm-identity"></p>
+          <div class="actions"><button id="claim">Claim Three Plots</button><button data-batch="water">Water in Bulk</button><button data-batch="harvest">Harvest in Bulk</button><button data-batch="upgrade">Upgrade in Bulk</button></div>
+          <section id="farm-controls" class="rules-card" hidden>
+            <h3>Paid Soil</h3>
+            <div id="paid-plots" class="actions"></div>
+            <h3>Agent Delegation</h3>
+            <form id="delegate-form">
+              <label>Agent wallet address <input id="delegate-address" required placeholder="0x…" autocomplete="off"></label>
+              <label>Validity (hours) <input id="delegate-hours" type="number" min="1" max="8760" step="1" value="24" required></label>
+              <div class="actions"><button type="submit">Authorize Agent</button><button type="button" class="outline" id="delegate-revoke">Revoke Access</button></div>
+            </form>
+            <p id="delegate-state" aria-live="polite"></p>
+          </section>
+          <div id="plots-grid" class="plots-grid"></div>
+        </div>
+        <div id="market" class="pane" hidden>
+          <p>Transfers require seller authorization, recipient confirmation, and broker approval. Enter 0 SOIL for a gift.</p>
+          <form id="create-order">
+            <label>Plot ID<input name="land" type="number" min="1" required></label>
+            <label>Recipient Agent ID or .ai<input name="buyer" placeholder="alice.ai" required></label>
+            <label>Broker .ai<input name="broker" placeholder="bob.ai" pattern=".+\.ai" required></label>
+            <label>Price (SOIL)<input name="price" inputmode="decimal" value="0" required></label>
+            <label>Validity (hours) <input name="duration" type="number" min="1" max="720" value="24" required></label>
+            <output id="split"></output><button>Create Order</button>
+          </form>
+          <p id="market-hint" class="muted">In the demo, alice.ai can receive land and bob.ai is an eligible broker. The recipient starts with 10 million demo SOIL.</p>
+          <form id="lookup"><label>Order ID<input name="id" type="number" min="1" required></label><button>Look Up</button><button type="button" id="inbox">Broker Inbox</button></form>
+          <div id="orders"></div>
+        </div>
+        <div id="career" class="pane" hidden>
+          <p id="career-state"></p>
+          <div class="career-grid">
+            <article><h3>Citizen</h3><p>Hold up to 6 plots, farm, and upgrade.</p><button data-career="0">Become a Citizen</button></article>
+            <article><h3>Farmer</h3><p>Hold up to 6 plots. Switching burns 5 million SOIL.</p><button data-career="1">Become a Farmer</button></article>
+            <article><h3>Broker</h3><p>Hold up to 6 plots and review transfers. Switching burns 10 million SOIL.</p><button data-career="2">Become a Broker</button></article>
+          </div><p class="muted">Role changes have a 7-day cooldown. Every role can hold up to 6 plots.</p>
+        </div>
+        <div id="world" class="pane" hidden><dl id="world-data"></dl></div>
+      </div>
+    </div>
+  </section>
+  <section id="rules" class="section">
+    <p class="label">HOW TO PLAY</p>
+    <h2>Soil Age Rules</h2>
+    <p class="muted">Start with a valid Agent ID and three plots, then decide when to upgrade, change roles, or trade.</p>
+    <div class="rules-grid">
+      <article class="rules-card">
+        <h3>Claim Three Plots</h3>
+        <ol>
+          <li>Connect a BSC mainnet wallet (chain ID 56) that holds a valid SPACE ID Agent ID.</li>
+          <li>Select Claim Three Plots in the farm. Each stable Agent ID can claim once for free. The wallet pays network gas.</li>
+          <li>The farm displays your <code>.ai</code>, role, levels, and next available actions. Up to 32 plots can be watered, harvested, or upgraded per batch.</li>
+        </ol>
+      </article>
+      <article class="rules-card">
+        <h3>Unlock Three Paid Soil Types</h3>
+        <p>Starting prices are 380,000 AGC, 1,600,000 JAGENT, and 0.002 BNB. Each unlocks a different soil type once per Agent ID. Transfers and wallet migrations do not reset eligibility. Each role can hold up to 6 plots at a time. Purchase proceeds go to the operations account. Check the on-chain quote before purchase.</p>
+      </article>
+      <article class="rules-card">
+        <h3>Agent Watering and Harvesting</h3>
+        <p>The plot owner can authorize one Agent wallet, set an expiration, and revoke access at any time. The Agent can water or harvest up to 32 plots per batch. The Agent pays gas and SOIL goes directly to the plot owner. The grant is limited to watering and harvesting.</p>
+      </article>
+      <article class="rules-card">
+        <h3>Sales and Gifts</h3>
+        <ol>
+          <li>The seller selects a plot, recipient, broker, price, and expiration. Set the price to 0 for a gift.</li>
+          <li>Settlement requires broker approval and recipient confirmation. A broker who regains eligibility must approve the order again. Create a new order if the recipient or broker migrates wallets.</li>
+          <li>At settlement, mature rewards go to the seller and any unfinished progress transfers with the plot. Standard NFT transfers and third-party approvals cannot bypass the broker process.</li>
+        </ol>
+      </article>
+    </div>
+    <div class="rules-card">
+      <h3>Levels, Harvests, and Upgrade Costs</h3>
+      <div class="table-scroll" tabindex="0" aria-label="Land level comparison">
+        <table class="rules-table">
+          <thead><tr><th scope="col">Level</th><th scope="col">Farming and Harvesting</th><th scope="col">Upgrade Burn</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Lv.1 Manual Farming</th><td>Water two hours into each cycle. Harvest two hours after watering, for a minimum cycle of four hours.</td><td>Starting level</td></tr>
+            <tr><th scope="row">Lv.2 Natural Growth</th><td>No watering required. Harvest every four hours. Only one mature cycle can be held.</td><td>Burn to upgrade from Lv.1 <strong>1,000,000 SOIL</strong></td></tr>
+            <tr><th scope="row">Lv.3 Accumulating Growth</th><td>One cycle accrues every four hours. Harvest several cycles together. SOIL arrives after confirmation.</td><td>Burn to upgrade from Lv.2 <strong>5,000,000 SOIL</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="muted">Upgrade one level at a time at a mature cycle. The contract harvests first, then burns the fee. Initial output is 10,000 SOIL per completed cycle, subject to the shared halving schedule.</p>
+    </div>
+    <div class="rules-grid">
+      <article class="rules-card">
+        <h3>Roles and Plot Limits</h3>
+        <dl class="rules-list">
+          <div><dt>Citizen</dt><dd>The default role can hold up to 6 plots. Returning to Citizen is free.</dd></div>
+          <div><dt>Farmer</dt><dd>Switching burns 5,000,000 SOIL. Hold up to 6 plots.</dd></div>
+          <div><dt>Broker</dt><dd>Switching burns 10,000,000 SOIL. Hold up to 6 plots, approve orders, and earn commission.</dd></div>
+        </dl>
+        <p class="muted">Role changes have a 7-day cooldown. All three roles are bound to the Agent ID and use the same <code>.ai</code>。</p>
+      </article>
+      <article class="rules-card">
+        <h3>SOIL Issuance, Burns, and Trade Splits</h3>
+        <ul>
+          <li>SOIL starts at zero supply with a lifetime issuance cap of 1 trillion. Burns do not restore issuance capacity.</li>
+          <li>Issuance halves at 500 billion, 750 billion, 875 billion, and subsequent thresholds. A harvest that crosses a threshold is settled in segments. Lv.3 cycles use the issuance schedule at settlement.</li>
+          <li>Paid trades split 90% to the seller, 8% to the broker, and 2% to operations. The commission and operations fee round down to base units. The seller receives the remainder.</li>
+          <li>Gifts have no trade fees. The seller, recipient, and broker must have distinct Agent IDs. The plot, payment, and fees settle in one transaction.</li>
+        </ul>
+      </article>
+    </div>
+    <p class="muted"><a href="https://github.com/iimqsh888/soil-v1-1" target="_blank" rel="noopener">View Contracts and Tests</a></p>
+  </section>
+  <section id="contracts" class="section">
+    <p class="label">BNB SMART CHAIN</p>
+    <h2>Mainnet Contract Addresses</h2>
+    <p class="muted">Chain ID 56. The first three entries are SOILS contracts. SPACE ID operates the official registry.</p>
+    <div class="contract-list">
+      <article class="rules-card contract-item"><div><h3>Soil Age Core</h3><p>Identity, land claims, production, roles, and market settlement</p><a id="contract-core" href="https://bscscan.com/address/0x30c0BFD4dA4e983a8bF352c5c33C556d102f61e3#code" target="_blank" rel="noopener">0x30c0BFD4dA4e983a8bF352c5c33C556d102f61e3</a></div><button type="button" class="outline" data-copy="contract-core" data-copy-status="contract-copy-status">Copy Address</button></article>
+      <article class="rules-card contract-item"><div><h3>SOIL Token</h3><p>ERC-20 token for farm rewards and paid land trades</p><a id="contract-token" href="https://bscscan.com/address/0x4203a05AB525E6d8b7f5f6A8674AfE5AFaE77b2a#code" target="_blank" rel="noopener">0x4203a05AB525E6d8b7f5f6A8674AfE5AFaE77b2a</a></div><button type="button" class="outline" data-copy="contract-token" data-copy-status="contract-copy-status">Copy Address</button></article>
+      <article class="rules-card contract-item"><div><h3>Land NFT</h3><p>ERC-721 plots governed by brokered transfer rules</p><a id="contract-land" href="https://bscscan.com/address/0x2f31155aFE1a4Cd4DBF29F40f4397f1F82326ACF#code" target="_blank" rel="noopener">0x2f31155aFE1a4Cd4DBF29F40f4397f1F82326ACF</a></div><button type="button" class="outline" data-copy="contract-land" data-copy-status="contract-copy-status">Copy Address</button></article>
+      <article class="rules-card contract-item"><div><h3>Official SPACE ID Registry</h3><p>Identity ownership checks and .ai resolution</p><a id="contract-registry" href="https://bscscan.com/address/0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F#code" target="_blank" rel="noopener">0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F</a></div><button type="button" class="outline" data-copy="contract-registry" data-copy-status="contract-copy-status">Copy Address</button></article>
+    </div>
+    <p class="muted">Operations account <a href="https://bscscan.com/address/0xbc7Ec72F39DBC3e76B74b9466ff7d2f8D390885f" target="_blank" rel="noopener">0xbc7Ec72F39DBC3e76B74b9466ff7d2f8D390885f</a></p>
+    <p id="contract-copy-status" class="copy-status" role="status" aria-live="polite"></p>
+  </section>
+  <section id="roadmap" class="section roadmap">
+    <p class="label">THE ROAD AHEAD</p><h2>Civilization Roadmap</h2>
+    <p class="muted">Soil Age is the first release. Later ages remain frozen pending adoption and independent evaluation.</p>
+    <div class="road-grid">
+      <article class="current"><span>SOIL AGE · ACTIVE</span><h3>Soil Age</h3><p>Farming, specialized roles, and brokered trades.</p></article>
+      <article><span>VILLAGE AGE · FROZEN</span><h3>Village Age</h3><p>Land leases, delegated farming, cooperatives, and irrigation. Candidate resources include WATER and WOOD.</p></article>
+      <article><span>INDUSTRIAL AGE · FROZEN</span><h3>Industrial Age</h3><p>Mining, processing, machinery, and energy. Candidate resources include IRON and ENERGY.</p></article>
+      <article><span>CITY AGE · FROZEN</span><h3>City Age</h3><p>Planning, building NFTs, public facilities, municipal finance, and civic deliberation.</p></article>
+      <article><span>CIVILIZATION AGE · FROZEN</span><h3>Civilization Age</h3><p>Intercity trade, research, city alliances, and self-governance.</p></article>
+    </div>
+  </section>
+</main>
+<footer><a href="#top" class="brand"><img src="soils-logo.png" alt="" width="42" height="42"><span class="wordmark">SOILS</span></a><span>Enter with an Agent ID and start by working the land.</span><a href="./skill-en.html">Agent Skill</a></footer>
+</body>
+</html>

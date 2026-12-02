@@ -26,6 +26,7 @@ async function copyText(text, field) {
 }
 
 for (const button of document.querySelectorAll('[data-copy]')) {
+    const english = document.documentElement.lang === 'en';
     button.addEventListener('click', async () => {
         const target = document.getElementById(button.dataset.copy);
         const status = document.getElementById(button.dataset.copyStatus);
@@ -33,6 +34,8 @@ for (const button of document.querySelectorAll('[data-copy]')) {
         const text = (field?.value ?? target.textContent).trim();
         const copied = await copyText(text, field);
         if (copied) button.focus();
-        status.textContent = copied ? '已复制到剪贴板。' : '无法自动复制，请长按文本手动复制。';
+        status.textContent = english
+            ? (copied ? 'Copied to clipboard.' : 'Automatic copy failed. Select and copy the text manually.')
+            : (copied ? '已复制到剪贴板。' : '无法自动复制，请长按文本手动复制。');
     });
 }

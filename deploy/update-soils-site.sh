@@ -41,7 +41,7 @@ if [[ ! -d $release ]]; then
   chmod -R a+rX "$stage"
   mv -T -- "$stage" "$release"
 fi
-for file in index.html skill.html copy.js deployment.json abi/SoilAge.json; do
+for file in index.html en.html skill.html skill-en.html copy.js language.js deployment.json abi/SoilAge.json; do
   test -s "$release/$file"
 done
 
@@ -64,6 +64,10 @@ if ! {
   grep -Fq '土壤纪元玩法与合约规则' "$work/home" &&
   get soils.cc /skill.html > "$work/skill" &&
   grep -Fq '一键复制' "$work/skill" &&
+  get soils.cc /en.html > "$work/home-en" &&
+  grep -Fq 'Paid Soil and Payment Methods' "$work/home-en" &&
+  get soils.cc /skill-en.html > "$work/skill-en" &&
+  grep -Fq 'Copy Prompt' "$work/skill-en" &&
   get soils.cc /deployment.json > "$work/chain" &&
   cmp -s "$release/deployment.json" "$work/chain" &&
   get soils.cc /abi/SoilAge.json >/dev/null &&

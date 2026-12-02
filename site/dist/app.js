@@ -1,13 +1,42 @@
-import { BrowserProvider, Contract, ZeroAddress, ZeroHash, isAddress, id as hashHandle, formatUnits, parseUnits } from './ethers.js';
+import { t } from './language.js';
+import { BrowserProvider, JsonRpcProvider, Contract, ZeroAddress, ZeroHash, isAddress, id as hashHandle, formatUnits, parseUnits } from './ethers.js';
 
 const $ = id => document.getElementById(id);
 const read = path => fetch(path, { cache: 'no-cache' }).then(response => {
-    if (!response.ok) throw new Error('无法加载 ' + path);
+    if (!response.ok) throw new Error(t('无法加载 ') + path);
     return response.json();
 });
+async function verifyPublicPrices() {
+    const config = await read('deployment.json');
+    const provider = new JsonRpcProvider(config.rpcUrl, undefined, { batchMaxCount: 1 });
+    try {
+        if ((await provider.getNetwork()).chainId !== BigInt(config.chainId)) throw new Error('Wrong chain');
+        const abi = await read('abi/SoilAge.json');
+        const farm = new Contract(config.soilAge, abi, provider);
+        const blockTag = await provider.getBlockNumber();
+        const [agc, jagent, treasury] = await Promise.all([
+            farm.agcAsset({ blockTag }), farm.jagentAsset({ blockTag }), farm.treasury({ blockTag })
+        ]);
+        if (agc !== config.agc || jagent !== config.jagent || treasury !== config.treasury) throw new Error('Unexpected payment configuration');
+        const assets = [[agc, 'AGC'], [jagent, 'JAGENT'], [ZeroAddress, 'BNB']];
+        const quotes = await Promise.all(assets.map(async ([asset, label]) => {
+            const price = await farm.landPrices(asset, { blockTag });
+            if (asset !== ZeroAddress && await provider.getCode(asset, blockTag) === '0x') throw new Error('Missing payment token');
+            return [label, price];
+        }));
+        for (const [label, price] of quotes) {
+            $('paid-price-' + label.toLowerCase()).textContent = price > 0n
+                ? unit(price) + ' ' + label + t(' · 已启用') : t('已暂停购买');
+        }
+        $('paid-status').textContent = t('已核对 BSC 主网区块 #') + blockTag;
+    } finally {
+        provider.destroy();
+    }
+}
+
 const registryAddress = '0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F';
 const demoName = 'farmer.ai';
-const careers = ['平民', '农场主', '经纪人'];
+const careers = [t('平民'), t('农场主'), t('经纪人')];
 const costs = [0n, parseUnits('5000000'), parseUnits('10000000')];
 const upgradeCost = level => parseUnits(level === 1 ? '1000000' : '5000000');
 const unit = value => formatUnits(value).replace(/\.0$/, '');
@@ -98,14 +127,14 @@ async function loadPlots() {
     const ids = await Promise.all(Array.from({ length: width }, (_, index) => land.tokenOfOwnerByIndex(address, start + index)));
     const entries = await Promise.all(ids.map(async id => {
         const [[plot, next, cycles, reward], kind] = await Promise.all([farm.getLandState(id), farm.landTypes(id)]);
-        const label = ['初始土壤', 'AGC 土壤', 'JAGENT 土壤', 'BNB 土壤'][Number(kind)];
+        const label = [t('初始土壤'), t('AGC 土壤'), t('JAGENT 土壤'), t('BNB 土壤')][Number(kind)];
         return { id: String(id), level: Number(plot.level), label, waters: Number(plot.waters),
             remaining: Math.max(0, Number(next) - block.timestamp), cycles: Number(cycles), reward };
     }));
     if (count > 24n) {
         const pager = el('div');
-        if (chain.page > 0) pager.append(button('上一页', () => { chain.page--; }));
-        if (BigInt(start + width) < count) pager.append(button('下一页', () => { chain.page++; }));
+        if (chain.page > 0) pager.append(button(t('上一页'), () => { chain.page--; }));
+        if (BigInt(start + width) < count) pager.append(button(t('下一页'), () => { chain.page++; }));
         entries.pager = pager;
     }
     return entries;
@@ -113,22 +142,22 @@ async function loadPlots() {
 function renderPlots(plots) {
     const area = $('plots-grid');
     area.replaceChildren();
-    if (!plots.length) area.append(el('p', '当前钱包没有土地。'));
+    if (!plots.length) area.append(el('p', t('当前钱包没有土地。')));
     for (const plot of plots) {
         const card = el('article');
-        card.append(el('h3', '🟫 #' + plot.id + ' · Lv.' + plot.level + ' · ' + (plot.label ?? '初始土壤')));
-        card.append(el('p', plot.level === 1 ? '浇水进度 ' + plot.waters + ' / 1'
-            : plot.level === 2 ? '自动灌溉 · 手动收获' : '自动累积 · 链上结算'));
-        card.append(el('p', plot.remaining ? '下次操作约 ' + Math.ceil(plot.remaining / 60) + ' 分钟后'
-            : plot.cycles ? '待结算 ' + unit(plot.reward) + ' SOIL' : '可浇水'));
+        card.append(el('h3', '🟫 #' + plot.id + ' · Lv.' + plot.level + ' · ' + (plot.label ?? t('初始土壤'))));
+        card.append(el('p', plot.level === 1 ? t('浇水进度 ') + plot.waters + ' / 1'
+            : plot.level === 2 ? t('自动灌溉 · 手动收获') : t('自动累积 · 链上结算')));
+        card.append(el('p', plot.remaining ? t('下次操作约 ') + Math.ceil(plot.remaining / 60) + t(' 分钟后')
+            : plot.cycles ? t('待结算 ') + unit(plot.reward) + ' SOIL' : t('可浇水')));
         const actions = el('div');
         actions.className = 'actions';
         if (plot.level === 1 && plot.waters < 1 && !plot.remaining) {
-            actions.append(button('浇水', () => act('water', [plot])));
+            actions.append(button(t('浇水'), () => act('water', [plot])));
         }
         if (plot.cycles) {
-            actions.append(button('收获', () => act('harvest', [plot])));
-            if (plot.level < 3) actions.append(button('升级', () => act('upgrade', [plot])));
+            actions.append(button(t('收获'), () => act('harvest', [plot])));
+            if (plot.level < 3) actions.append(button(t('升级'), () => act('upgrade', [plot])));
         }
         card.append(actions);
         area.append(card);
@@ -144,54 +173,54 @@ function createIdentityField() {
     if ($('identity-tools')) return;
     const form = el('form');
     form.id = 'identity-tools';
-    const label = el('label', '稳定 Agent ID 或 .ai');
+    const label = el('label', t('稳定 Agent ID 或 .ai'));
     const input = el('input');
     input.id = 'agent';
     input.placeholder = 'your-agent.ai';
     input.required = true;
     label.append(input);
-    form.append(label, button('登记身份', () => send('register', [agentId()])),
-        button('迁移土地（每批最多 32 块）', () => send('migrate', [agentId(), 32])));
+    form.append(label, button(t('登记身份'), () => send('register', [agentId()])),
+        button(t('迁移土地（每批最多 32 块）'), () => send('migrate', [agentId(), 32])));
     form.onsubmit = event => event.preventDefault();
     $('connection').parentElement.after(form);
 }
 async function agentId(value = $('agent')?.value.trim()) {
-    if (!value) throw new Error('请填写稳定 Agent ID 或 .ai。');
+    if (!value) throw new Error(t('请填写稳定 Agent ID 或 .ai。'));
     if (/^0x[0-9a-f]{64}$/i.test(value) && value !== ZeroHash) return value;
-    if (!value.endsWith('.ai')) throw new Error('请输入 32 字节 Agent ID 或 .ai 名称。');
+    if (!value.endsWith('.ai')) throw new Error(t('请输入 32 字节 Agent ID 或 .ai 名称。'));
     const resolved = await chain.identity.resolve(value);
-    if (resolved === ZeroHash) throw new Error('没有解析到有效的 Agent ID。');
+    if (resolved === ZeroHash) throw new Error(t('没有解析到有效的 Agent ID。'));
     return resolved;
 }
 async function send(method, args, spend = 0n, payment = chain.token, value = 0n) {
     const { farm, address, farmAddress, signer } = chain;
-    if (getAddressKey(await signer.getAddress()) !== getAddressKey(address)) throw new Error('钱包账户已变更，请刷新。');
+    if (getAddressKey(await signer.getAddress()) !== getAddressKey(address)) throw new Error(t('钱包账户已变更，请刷新。'));
     const values = await Promise.all(args);
     if (spend && await payment.allowance(address, farmAddress) < spend) {
-        if (await payment.balanceOf(address) < spend) throw new Error('支付代币余额不足。');
+        if (await payment.balanceOf(address) < spend) throw new Error(t('支付代币余额不足。'));
         await payment.approve.staticCall(farmAddress, spend);
         const tx = await payment.approve(farmAddress, spend);
-        notice('等待确认精确额度授权 ' + tx.hash);
+        notice(t('等待确认精确额度授权 ') + tx.hash);
         await tx.wait();
     }
     const overrides = { value };
     await farm[method].staticCall(...values, overrides);
     await farm[method].estimateGas(...values, overrides);
     const tx = await farm[method](...values, overrides);
-    notice('等待链上确认 ' + tx.hash);
+    notice(t('等待链上确认 ') + tx.hash);
     const receipt = await tx.wait();
-    notice('已确认 ' + receipt.hash);
+    notice(t('已确认 ') + receipt.hash);
     return receipt;
 }
 const getAddressKey = address => address.toLowerCase();
 async function connect() {
     const config = await read('deployment.json');
-    if (!config.soilAge || !config.chainId) throw new Error('链上部署尚未配置。当前可体验本地规则演示。');
-    if (!window.ethereum) throw new Error('请在支持链上钱包的浏览器中打开。');
+    if (!config.soilAge || !config.chainId) throw new Error(t('链上部署尚未配置。当前可体验本地规则演示。'));
+    if (!window.ethereum) throw new Error(t('请在支持链上钱包的浏览器中打开。'));
     const provider = new BrowserProvider(window.ethereum);
     await provider.send('eth_requestAccounts', []);
     if ((await provider.getNetwork()).chainId !== BigInt(config.chainId)) {
-        throw new Error('请切换到链 ID ' + config.chainId + ' 后重新连接。');
+        throw new Error(t('请切换到链 ID ') + config.chainId + t(' 后重新连接。'));
     }
     const [signer, farmAbi, tokenAbi, landAbi, identityAbi] = await Promise.all([
         provider.getSigner(), ...['SoilAge', 'SoilToken', 'SoilLand', 'IAgentIdentity'].map(name => read('abi/' + name + '.json'))
@@ -209,16 +238,16 @@ async function connect() {
     inbox = false;
     window.ethereum.on?.('chainChanged', () => location.reload());
     window.ethereum.on?.('accountsChanged', () => location.reload());
-    $('wallet').textContent = await displayName(address) ?? '钱包已连接';
+    $('wallet').textContent = await displayName(address) ?? t('钱包已连接');
     $('advance').hidden = true;
     $('market-hint').hidden = true;
-    $('connection').textContent = '已连接 · 链 ID ' + config.chainId;
+    $('connection').textContent = t('已连接 · 链 ID ') + config.chainId;
     createIdentityField();
     const registeredName = await displayName(address);
     if (registeredName) $('agent').value = registeredName;
 }
 async function act(method, plots) {
-    if (!plots.length) throw new Error('当前没有符合条件的土地。');
+    if (!plots.length) throw new Error(t('当前没有符合条件的土地。'));
     if (chain) {
         const spend = method === 'upgrade' ? plots.reduce((sum, plot) => sum + upgradeCost(plot.level), 0n) : 0n;
         const batch = plots.length > 1;
@@ -228,7 +257,7 @@ async function act(method, plots) {
     const balance = BigInt(demo.balance);
     const rewards = plots.reduce((sum, plot) => sum + (method === 'water' ? 0n : plot.reward), 0n);
     const cost = method === 'upgrade' ? plots.reduce((sum, plot) => sum + upgradeCost(plot.level), 0n) : 0n;
-    if (balance + rewards < cost) throw new Error('演示 SOIL 余额不足。');
+    if (balance + rewards < cost) throw new Error(t('演示 SOIL 余额不足。'));
     for (const item of plots) {
         const plot = demo.plots.find(entry => entry.id === item.id);
         if (method === 'water') plot.waters++;
@@ -239,18 +268,18 @@ async function act(method, plots) {
     demo.issued = String(BigInt(demo.issued) + rewards);
     demo.balance = String(balance + rewards - cost);
     demo.burned = String(BigInt(demo.burned) + cost);
-    notice('演示操作完成。');
+    notice(t('演示操作完成。'));
 }
 async function changeCareer(career) {
     if (chain) return send('changeCareer', [agentId(), career], costs[career]);
-    if (career === demo.career) throw new Error('已经是该职业。');
-    if (demo.changed !== null && demo.time < demo.changed + 168) throw new Error('转职仍在冷却。');
-    if (BigInt(demo.balance) < costs[career]) throw new Error('演示 SOIL 余额不足。');
+    if (career === demo.career) throw new Error(t('已经是该职业。'));
+    if (demo.changed !== null && demo.time < demo.changed + 168) throw new Error(t('转职仍在冷却。'));
+    if (BigInt(demo.balance) < costs[career]) throw new Error(t('演示 SOIL 余额不足。'));
     demo.balance = String(BigInt(demo.balance) - costs[career]);
     demo.burned = String(BigInt(demo.burned) + costs[career]);
     demo.career = career;
     demo.changed = demo.time;
-    notice('演示转职完成。');
+    notice(t('演示转职完成。'));
 }
 function split(price) {
     const broker = price * 8n / 100n;
@@ -264,7 +293,7 @@ async function createOrder(form) {
     const duration = Number(data.get('duration'));
     const broker = data.get('broker').trim();
     const buyer = data.get('buyer').trim();
-    if (price < 0n) throw new Error('价格必须大于或等于零。');
+    if (price < 0n) throw new Error(t('价格必须大于或等于零。'));
     if (chain) {
         const block = await chain.provider.getBlock('latest');
         const receipt = await send('createOrder', [tokenId, agentId(buyer), price, broker, block.timestamp + duration * 3600]);
@@ -273,12 +302,12 @@ async function createOrder(form) {
             if (event?.name === 'OrderCreated') selectedOrder = String(event.args.orderId);
         }
     } else {
-        if (!demo.plots.some(plot => plot.id === String(tokenId))) throw new Error('请选择已领取的演示土地。');
-        if (buyer !== 'alice.ai' || broker !== 'bob.ai') throw new Error('演示接收方为 alice.ai，经纪人为 bob.ai。');
+        if (!demo.plots.some(plot => plot.id === String(tokenId))) throw new Error(t('请选择已领取的演示土地。'));
+        if (buyer !== 'alice.ai' || broker !== 'bob.ai') throw new Error(t('演示接收方为 alice.ai，经纪人为 bob.ai。'));
         selectedOrder = String(demo.orders.length + 1);
         demo.orders.push({ id: selectedOrder, tokenId: String(tokenId), price: String(price),
             buyer, broker, approved: false, accepted: false, outcome: 0, expires: demo.time + duration });
-        notice('演示订单已创建。');
+        notice(t('演示订单已创建。'));
     }
 }
 async function getOrders() {
@@ -287,7 +316,7 @@ async function getOrders() {
     const ids = new Set(selectedOrder ? [selectedOrder] : []);
     if (inbox) {
         const id = await chain.farm.walletBinding(chain.address);
-        if (id === ZeroHash) throw new Error('请先登记链上身份。');
+        if (id === ZeroHash) throw new Error(t('请先登记链上身份。'));
         const head = await chain.provider.getBlockNumber();
         const events = await chain.farm.queryFilter(chain.farm.filters.OrderCreated(null, null, id), Math.max(0, head - 1999), head);
         for (const event of events.slice(-32).reverse()) ids.add(String(event.args.orderId));
@@ -318,9 +347,9 @@ async function orderAction(order, method, authorized) {
     if (method === 'cancelOrder') order.outcome = 1;
     if (method === 'settleOrder') {
         const plot = demo.plots.find(item => item.id === order.tokenId);
-        if (!plot) throw new Error('此土地已转让。');
+        if (!plot) throw new Error(t('此土地已转让。'));
         const price = BigInt(order.price);
-        if (price > BigInt(demo.buyerBalance)) throw new Error('演示接收方 SOIL 余额不足。');
+        if (price > BigInt(demo.buyerBalance)) throw new Error(t('演示接收方 SOIL 余额不足。'));
         const ready = demoPlot(plot);
         if (ready.cycles) await act('harvest', [ready]);
         const commission = price * 8n / 100n;
@@ -330,42 +359,42 @@ async function orderAction(order, method, authorized) {
         demo.plots = demo.plots.filter(item => item.id !== order.tokenId);
         order.outcome = 3;
     }
-    notice('演示订单已更新。');
+    notice(t('演示订单已更新。'));
 }
 async function renderOrders() {
     const wrapper = $('orders');
     wrapper.replaceChildren();
     const orders = await getOrders();
-    if (inbox && chain) wrapper.append(el('p', '显示最近 2,000 个区块内的最多 32 个经纪订单。'));
-    if (!orders.length && (inbox || selectedOrder)) wrapper.append(el('p', '未找到订单。'));
+    if (inbox && chain) wrapper.append(el('p', t('显示最近 2,000 个区块内的最多 32 个经纪订单。')));
+    if (!orders.length && (inbox || selectedOrder)) wrapper.append(el('p', t('未找到订单。')));
     for (const order of orders) {
         const item = el('article');
         const expired = chain ? order.expired : demo.time >= order.expires;
-        const status = order.outcome ? ['开放', '已取消', '已拒绝', '已结算'][order.outcome] : expired ? '已过期' : '开放';
-        item.append(el('h3', '订单 #' + order.id + ' · 🟫 #' + order.tokenId + ' · ' + status));
-        item.append(el('p', '卖家 ' + ((chain ? order.seller : demoName) ?? '未能读取 .ai')));
-        item.append(el('p', '经纪人 ' + (order.broker ?? '未能读取 .ai') + ' · ' + (order.approved ? '已同意' : '待批准')));
-        item.append(el('p', '接收方 ' + (order.buyer ?? '未能读取 .ai') + ' · ' + (order.accepted ? '已确认' : '待确认')));
+        const status = order.outcome ? [t('开放'), t('已取消'), t('已拒绝'), t('已结算')][order.outcome] : expired ? t('已过期') : t('开放');
+        item.append(el('h3', t('订单 #') + order.id + ' · 🟫 #' + order.tokenId + ' · ' + status));
+        item.append(el('p', t('卖家 ') + ((chain ? order.seller : demoName) ?? t('未能读取 .ai'))));
+        item.append(el('p', t('经纪人 ') + (order.broker ?? t('未能读取 .ai')) + ' · ' + (order.approved ? t('已同意') : t('待批准'))));
+        item.append(el('p', t('接收方 ') + (order.buyer ?? t('未能读取 .ai')) + ' · ' + (order.accepted ? t('已确认') : t('待确认'))));
         const shares = split(BigInt(order.price));
-        item.append(el('p', '卖家 ' + shares[0] + ' / 经纪人 ' + shares[1] + ' / 运营 ' + shares[2] + ' SOIL'));
+        item.append(el('p', t('卖家 ') + shares[0] + t(' / 经纪人 ') + shares[1] + t(' / 运营 ') + shares[2] + ' SOIL'));
         if (!order.outcome && !expired) {
             const reward = chain ? (await chain.farm.getLandState(order.tokenId)).reward
                 : demoPlot(demo.plots.find(plot => plot.id === order.tokenId) ?? { level: 1, checkpoint: demo.time, waters: 0 }).reward;
-            const expiry = chain ? new Date(order.expires * 1000).toLocaleString() : '演示第 ' + order.expires + ' 小时';
-            item.append(el('p', '有效期至 ' + expiry + ' · 当前待结算收益 ' + unit(reward)
-                + ' SOIL（归卖家） · 未成熟进度随土地转移'));
+            const expiry = chain ? new Date(order.expires * 1000).toLocaleString() : t('演示第 ') + order.expires + t(' 小时');
+            item.append(el('p', t('有效期至 ') + expiry + t(' · 当前待结算收益 ') + unit(reward)
+                + t(' SOIL（归卖家） · 未成熟进度随土地转移')));
             const actions = el('div');
             actions.className = 'actions';
             const role = wallet => !chain || getAddressKey(chain.address) === getAddressKey(wallet);
             if (role(order.brokerWallet)) {
-                actions.append(button(order.approved ? '撤销批准' : '经纪人同意', () => orderAction(order, 'approveOrder', !order.approved)),
-                    button('经纪人拒绝', () => orderAction(order, 'rejectOrder')));
+                actions.append(button(order.approved ? t('撤销批准') : t('经纪人同意'), () => orderAction(order, 'approveOrder', !order.approved)),
+                    button(t('经纪人拒绝'), () => orderAction(order, 'rejectOrder')));
             }
             if (role(order.buyerWallet)) {
-                actions.append(button(order.accepted ? '撤销接收' : '确认接收', () => orderAction(order, 'acceptOrder', !order.accepted)));
+                actions.append(button(order.accepted ? t('撤销接收') : t('确认接收'), () => orderAction(order, 'acceptOrder', !order.accepted)));
             }
-            if (role(order.sellerWallet)) actions.append(button('取消订单', () => orderAction(order, 'cancelOrder')));
-            if (order.approved && order.accepted) actions.append(button('结算', () => orderAction(order, 'settleOrder')));
+            if (role(order.sellerWallet)) actions.append(button(t('取消订单'), () => orderAction(order, 'cancelOrder')));
+            if (order.approved && order.accepted) actions.append(button(t('结算'), () => orderAction(order, 'settleOrder')));
             item.append(actions);
         }
         wrapper.append(item);
@@ -394,13 +423,13 @@ async function refresh() {
         world = [issued, issued - BigInt(demo.burned), BigInt(demo.burned), parseUnits('10000'),
             parseUnits('500000000000'), demo.claimed ? 3n : 0n, 3n];
     }
-    const careerLabel = careers[career] ?? '待登记';
-    const identityLabel = name ?? '未能读取 .ai';
+    const careerLabel = careers[career] ?? t('待登记');
+    const identityLabel = name ?? t('未能读取 .ai');
     $('farm-identity').textContent = identityLabel + ' · ' + careerLabel;
-    $('career-state').textContent = identityLabel + ' · ' + careerLabel + ' · 钱包余额 ' + unit(balance) + ' SOIL';
-    const entries = ['历史累计发行', '流通供应', '累计销毁', '当前每周期奖励', '下一减半阈值', '土地数量', '已登记身份数'];
+    $('career-state').textContent = identityLabel + ' · ' + careerLabel + t(' · 钱包余额 ') + unit(balance) + ' SOIL';
+    const entries = [t('历史累计发行'), t('流通供应'), t('累计销毁'), t('当前每周期奖励'), t('下一减半阈值'), t('土地数量'), t('已登记身份数')];
     $('world-data').replaceChildren(...entries.flatMap((label, index) => [
-        el('dt', label), el('dd', index === 4 && world[index] === 0n ? '发行已结束'
+        el('dt', label), el('dd', index === 4 && world[index] === 0n ? t('发行已结束')
             : index < 5 ? unit(world[index]) + ' SOIL' : String(world[index]))
     ]));
     if (!$('market').hidden) await renderOrders();
@@ -412,11 +441,11 @@ async function renderFarmControls(id) {
     if (controls.hidden) return;
     const [profile, grant, block] = await Promise.all([farm.profiles(id), farm.farmGrants(id), provider.getBlock('latest')]);
     $('delegate-state').textContent = grant.expires > BigInt(block.timestamp)
-        ? '当前授权 ' + grant.delegate + '，到期 ' + new Date(Number(grant.expires) * 1000).toLocaleString()
-        : '当前没有有效委托';
+        ? t('当前授权 ') + grant.delegate + t('，到期 ') + new Date(Number(grant.expires) * 1000).toLocaleString()
+        : t('当前没有有效委托');
     const offers = await Promise.all([[agc, 'AGC'], [jagent, 'JAGENT'], [ZeroAddress, 'BNB']].map(async ([asset, label], index) => {
         const [price, unlocked] = await Promise.all([farm.landPrices(asset), farm.unlockedLandTypes(id, index + 1)]);
-        const control = button(unlocked ? label + ' 已解锁' : price === 0n ? label + ' 暂停购买' : unit(price) + ' ' + label + ' 解锁', async () => {
+        const control = button(unlocked ? label + t(' 已解锁') : price === 0n ? label + t(' 暂停购买') : unit(price) + ' ' + label + t(' 解锁'), async () => {
             const latest = await provider.getBlock('latest');
             const native = asset === ZeroAddress;
             const payment = native ? chain.token : new Contract(asset, [
@@ -435,7 +464,7 @@ $('delegate-form').onsubmit = event => {
     event.preventDefault();
     run(async () => {
         const address = $('delegate-address').value.trim();
-        if (!isAddress(address) || address === ZeroAddress) throw new Error('请输入有效的 Agent 钱包地址。');
+        if (!isAddress(address) || address === ZeroAddress) throw new Error(t('请输入有效的 Agent 钱包地址。'));
         const block = await chain.provider.getBlock('latest');
         await send('setFarmDelegate', [agentId(), address, block.timestamp + Number($('delegate-hours').value) * 3600]);
     });
@@ -448,13 +477,13 @@ document.querySelectorAll('[data-tab]').forEach(control => control.onclick = () 
     run(async () => {});
 });
 $('wallet').onclick = () => run(connect);
-$('advance').onclick = () => run(() => { demo.time++; notice('演示已推进至第 ' + demo.time + ' 小时。'); });
+$('advance').onclick = () => run(() => { demo.time++; notice(t('演示已推进至第 ') + demo.time + t(' 小时。')); });
 $('claim').onclick = () => run(() => {
     if (chain) return send('claimLand', [agentId()]);
-    if (demo.claimed) throw new Error('当前演示身份已领取过土地。');
+    if (demo.claimed) throw new Error(t('当前演示身份已领取过土地。'));
     demo.claimed = true;
     demo.plots = [1, 2, 3].map(id => ({ id: String(id), level: 1, waters: 0, checkpoint: demo.time }));
-    notice('已领取 3 块演示土地。');
+    notice(t('已领取 3 块演示土地。'));
 });
 document.querySelectorAll('[data-career]').forEach(control => control.onclick = () => run(() => changeCareer(Number(control.dataset.career))));
 $('lookup').onsubmit = event => {
@@ -469,7 +498,12 @@ $('create-order').onsubmit = event => {
 $('create-order').elements.price.oninput = event => {
     try {
         const price = parseUnits(event.target.value);
-        $('split').textContent = price < 0n ? '' : '卖家 / 经纪人 / 运营 ' + split(price).join(' / ') + ' SOIL';
+        $('split').textContent = price < 0n ? '' : t('卖家 / 经纪人 / 运营 ') + split(price).join(' / ') + ' SOIL';
     } catch { $('split').textContent = ''; }
 };
 run(async () => {});
+
+verifyPublicPrices().catch(() => {
+    for (const name of ['agc', 'jagent', 'bnb']) $('paid-price-' + name).textContent = t('实时状态暂不可用');
+    $('paid-status').textContent = t('无法读取链上实时报价。连接钱包后可通过钱包 RPC 核对。');
+});
