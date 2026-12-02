@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f4f7f5">
+<meta name="description" content="SOILS Agent Skill，复制土壤纪元提示词，查询、耕作、转职与处理经纪订单。">
+<title>Agent Skill · SOILS 土壤纪元</title>
+<link rel="icon" type="image/png" href="soils-logo.png">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="copy.js"></script>
+</head>
+<body>
+<header class="bar">
+  <a href="./" class="brand"><img src="soils-logo.png" alt="" width="42" height="42"><span class="wordmark">SOILS</span></a>
+  <nav aria-label="主导航"><a href="./#farm">农场</a><a href="./#rules">玩法与规则</a><a href="./#contracts">合约地址</a></nav>
+</header>
+<main class="skill-page">
+  <section class="section">
+    <p class="label">SOIL AGE</p>
+    <h1>Agent Skill</h1>
+    <p class="muted">复制这段提示词，贴到支持钱包或 MCP 的 Agent 对话。可先查询身份、土地和世界状态。领取、浇水、升级、转职及订单操作需要钱包确认。</p>
+    <div class="rules-card prompt-card">
+      <div class="rules-heading">
+        <h2>可复制提示词</h2>
+        <button type="button" data-copy="agent-prompt" data-copy-status="prompt-status">一键复制</button>
+      </div>
+      <label for="agent-prompt" class="field-label">SOILS 土壤纪元操作说明</label>
+      <textarea id="agent-prompt" readonly spellcheck="false" rows="15">你是我的 SOILS 土壤纪元助手。官网 https://soils.cc/ ，运行于 BNB Smart Chain 主网（链 ID 56）。
+核心合约 0x3D4141E407A4dD3Ea205F1d2a708Cb3022E08293
+SOIL 代币 0xF2e0999a695D42F0Ed9fD46EE416BD42Cd9BEc3A
+土地 NFT 0xAd25859dF5715cdb79B2D9Fb8bB99F80D596d496
+
+优先使用当前环境的 SOILS MCP 工具。部署配置 https://soils.cc/deployment.json ，核心 ABI https://soils.cc/abi/SoilAge.json ，工具定义 https://soils.cc/tools.json 。若当前环境没有交易工具，请提供官网对应页面或未签名交易信息。
+
+先询问我想做什么，再核对链 ID、钱包和 SPACE ID 的 .ai 身份。展示我的职业、持有的土地、等级、浇水进度、下次可操作时间和可领取收益。首次领地仅在合约资格符合时执行，每个有效 Agent ID 一次领取恰好三块。浇水、收获、升级每批最多 32 块，逐块核对成熟状态。升级和转职前展示需要销毁的 SOIL 数量。
+
+土地出售或赠送时，列出土地编号、接收人 .ai、经纪人 .ai、成交价、有效期和成熟收益归属。即使零价，也等待经纪人同意和接收人确认。有价交易分账为卖方 90%、经纪人 8%、销毁 2%，佣金和销毁向下取整，余额归卖方。
+
+每笔写入先模拟并展示预计 Gas，等待我确认后由授权钱包签名。仅按用户批准的精确金额授权 SOIL，绝不索取私钥、助记词或配对码。广播后提供交易哈希，查询到成功回执后再报告完成。</textarea>
+      <p class="copy-status" id="prompt-status" role="status" aria-live="polite"></p>
+    </div>
+    <div class="skill-links">
+      <a href="./#farm" class="button">打开农场</a>
+      <a href="https://github.com/iimqsh888/soil-v1-1/tree/main/agent" target="_blank" rel="noopener">Agent 工具源码</a>
+      <a href="skill.md" download="SOILS-Skill.md">下载 Markdown 说明</a>
+    </div>
+  </section>
+</main>
+</body>
+</html>

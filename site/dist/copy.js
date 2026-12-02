@@ -1,0 +1,38 @@
+async function copyText(text, field) {
+    if (navigator.clipboard && window.isSecureContext) {
+        try {
+            await navigator.clipboard.writeText(text);
+            return true;
+        } catch {}
+    }
+
+    const input = field ?? document.createElement('textarea');
+    if (!field) {
+        input.value = text;
+        input.readOnly = true;
+        input.className = 'copy-buffer';
+        document.body.append(input);
+    }
+    input.focus();
+    input.select();
+    input.setSelectionRange(0, text.length);
+    try {
+        return document.execCommand('copy');
+    } catch {
+        return false;
+    } finally {
+        if (!field) input.remove();
+    }
+}
+
+for (const button of document.querySelectorAll('[data-copy]')) {
+    button.addEventListener('click', async () => {
+        const target = document.getElementById(button.dataset.copy);
+        const status = document.getElementById(button.dataset.copyStatus);
+        const field = target instanceof HTMLTextAreaElement ? target : null;
+        const text = (field?.value ?? target.textContent).trim();
+        const copied = await copyText(text, field);
+        if (copied) button.focus();
+        status.textContent = copied ? '已复制到剪贴板。' : '无法自动复制，请长按文本手动复制。';
+    });
+}

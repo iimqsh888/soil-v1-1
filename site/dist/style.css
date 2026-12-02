@@ -193,3 +193,47 @@ footer .brand { color: var(--ink); }
   .session { align-items: start; }
 }
 @media(prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
+
+.bar nav, .hero-actions, .skill-links { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.15rem; }
+.rules-grid, .contract-list { display: grid; gap: .9rem; }
+.rules-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.rules-card {
+  padding: 1.15rem 1.3rem;
+  border: 1px solid #fff;
+  border-radius: 21px;
+  background: #f7faf7;
+  box-shadow: var(--shadow);
+}
+.rules-grid + .rules-card, .rules-card + .rules-grid { margin-top: .9rem; }
+.rules-card ol, .rules-card ul { margin-block: .65rem 0; padding-inline-start: 1.35rem; }
+.rules-card li + li { margin-top: .35rem; }
+.rules-list { display: block; }
+.rules-list div + div { margin-top: .55rem; }
+.rules-list dt, .rules-list dd { margin: 0; padding: 0; border: 0; }
+.rules-list dt { font-weight: 720; }
+.rules-list dd { color: var(--muted); text-align: start; }
+.table-scroll { overflow-x: auto; margin-top: .85rem; }
+.rules-table { width: 100%; min-width: 38rem; border-collapse: collapse; text-align: start; }
+.rules-table th, .rules-table td { padding: .7rem .8rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+.rules-table thead { background: #e9f2ea; }
+.contract-item { display: flex; flex-wrap: wrap; gap: .75rem 1rem; justify-content: space-between; align-items: center; }
+.contract-item > div { min-width: 0; }
+.contract-item p { margin: .3rem 0; color: var(--muted); }
+.contract-item a { font: .92rem/1.55 ui-monospace, monospace; overflow-wrap: anywhere; color: var(--green-dark); text-decoration: underline; }
+.copy-status { min-height: 1.55em; color: var(--green-dark); margin: .5rem 0 0; }
+.copy-buffer { position: fixed; inset: 0 auto auto -1000px; opacity: 0; }
+.skill-page { max-width: 54rem; }
+.prompt-card { margin-top: 1.25rem; }
+.rules-heading { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; justify-content: space-between; }
+.rules-heading h2 { font: 750 1.32rem/1.35 system-ui, sans-serif; letter-spacing: 0; }
+.field-label { margin-top: 1rem; }
+#agent-prompt {
+  display: block; width: 100%; min-height: 16rem; resize: vertical; padding: .8rem;
+  border: 1px solid var(--line); border-radius: 12px; color: var(--ink);
+  background: #fff; font: 1rem/1.65 system-ui, sans-serif; overflow-wrap: anywhere;
+}
+#agent-prompt:focus-visible { outline: 3px solid #087d58; outline-offset: 3px; }
+.skill-links { margin-top: 1rem; }
+@media(max-width: 650px) {
+  .rules-grid { grid-template-columns: minmax(0,1fr); }
+}
