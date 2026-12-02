@@ -1,5 +1,5 @@
 const readline = require('node:readline');
-const { Contract, JsonRpcProvider, ZeroHash, id: hashHandle, getAddress, toQuantity, formatEther } = require('ethers');
+const { Contract, JsonRpcProvider, ZeroAddress, ZeroHash, id: hashHandle, getAddress, toQuantity, formatEther } = require('ethers');
 const schema = require('./tools.json');
 const deployment = require('./deployment.json');
 const abi = name => require('./abi/' + name + '.json');
@@ -10,8 +10,8 @@ const tools = schema.tools.map(tool => {
     if (!read) {
         inputSchema.properties.from = string('Connected wallet that will send the transaction.');
         inputSchema.required.push('from');
-        if (['upgrade', 'batch_upgrade', 'profession', 'settle'].includes(tool.name)) {
-            inputSchema.properties.maxSpendWei = string('User-authorized SOIL spending limit in 18-decimal smallest units.');
+        if (['upgrade', 'batch_upgrade', 'profession', 'settle', 'buy_land'].includes(tool.name)) {
+            inputSchema.properties.maxSpendWei = string('User-authorized payment spending limit in 18-decimal smallest units.');
         }
     }
     return { name: 'soils_' + tool.name, method: tool.method, description: read
@@ -69,27 +69,45 @@ async function prepare(tool, args, { provider, farm, token, chainId }) {
         const states = await Promise.all(ids.map(id => farm.getLandState(id)));
         for (const state of states) {
             if (!state.cycles || state.plot.level === 3n) throw new Error('升级须在可收获周期边界。');
-            spend += (state.plot.level === 1n ? 1_000_000n : 100_000_000n) * 10n ** 18n;
+            spend += (state.plot.level === 1n ? 1_000_000n : 5_000_000n) * 10n ** 18n;
         }
     }
     if (tool.method === 'settleOrder') {
         const order = await farm.getOrder(values[0]);
         if (getAddress(order.buyerWallet) === from) spend = order.price;
     }
-    if (spend > 0n && spend > amount(args, 'maxSpendWei')) throw new Error('所需 SOIL 超出用户授权上限。');
-    const allowance = spend ? await token.allowance(from, farm.target) : 0n;
-    if (spend && await token.balanceOf(from) < spend) throw new Error('SOIL 余额不足。');
+    let payment = token;
+    let symbol = 'SOIL';
+    let value = 0n;
+    if (tool.method === 'buyLand') {
+        const asset = getAddress(values[1]);
+        const price = BigInt(values[2]);
+        if (price === 0n || price !== await farm.landPrices(asset)) throw new Error('链上报价已变化或购买已暂停。');
+        if (asset === ZeroAddress) {
+            value = price;
+            symbol = 'BNB';
+        } else {
+            const [agc, jagent] = await Promise.all([farm.agcAsset(), farm.jagentAsset()]);
+            if (asset !== agc && asset !== jagent) throw new Error('不支持该支付代币。');
+            symbol = asset === agc ? 'AGC' : 'JAGENT';
+            payment = new Contract(asset, token.interface, provider);
+            spend = price;
+        }
+    }
+    if (spend + value > 0n && spend + value > amount(args, 'maxSpendWei')) throw new Error('所需金额超出用户授权上限。');
+    const allowance = spend ? await payment.allowance(from, farm.target) : 0n;
+    if (spend && await payment.balanceOf(from) < spend) throw new Error(symbol + ' 余额不足。');
     const approval = allowance < spend;
-    const to = approval ? token.target : farm.target;
-    const data = approval ? token.interface.encodeFunctionData('approve', [farm.target, spend])
+    const to = approval ? payment.target : farm.target;
+    const data = approval ? payment.interface.encodeFunctionData('approve', [farm.target, spend])
         : farm.interface.encodeFunctionData(fragment, values);
-    const unsigned = { from, to, data, value: '0x0' };
+    const unsigned = { from, to, data, value: toQuantity(value) };
     try {
         await provider.call(unsigned);
         const gas = await provider.estimateGas(unsigned);
         return { status: approval ? 'approval_required' : 'awaiting_wallet_confirmation',
-            action: approval ? 'approve exact SOIL allowance, then prepare again after confirmation' : tool.method,
-            amountSOIL: formatEther(spend), transaction: { ...unsigned, chainId: toQuantity(chainId), gas: toQuantity(gas) } };
+            action: approval ? 'approve exact ' + symbol + ' allowance, then prepare again after confirmation' : tool.method,
+            paymentAsset: symbol, paymentAmount: formatEther(spend + value), transaction: { ...unsigned, chainId: toQuantity(chainId), gas: toQuantity(gas) } };
     } catch (error) {
         const data = typeof error.data === 'string' && error.data;
         const decoded = data && [farm, token].map(contract => {

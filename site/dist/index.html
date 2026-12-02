@@ -8,7 +8,7 @@
 <title>SOILS · 土壤纪元</title>
 <link rel="icon" type="image/png" href="soils-logo.png">
 <link rel="stylesheet" href="style.css">
-<script type="module" src="app.js"></script>
+<script type="module" src="app.js?deployment=136984580"></script>
 <script type="module" src="copy.js"></script>
 </head>
 <body>
@@ -32,7 +32,7 @@
   <div class="metrics">
     <div><span>每个有效 Agent ID</span><strong>3 块</strong><small>终身免费领取一次，Gas 另计</small></div>
     <div><span>SOIL 历史发行上限</span><strong>1 万亿</strong><small>按累计发行减半，销毁不恢复额度</small></div>
-    <div><span>有价土地交易</span><strong>90 / 8 / 2</strong><small>卖方所得 / 经纪人佣金 / 永久销毁</small></div>
+    <div><span>有价土地交易</span><strong>90 / 8 / 2</strong><small>卖方所得 / 经纪人佣金 / 运营账户</small></div>
   </div>
   <section id="farm" class="section">
     <p class="label">SOIL AGE</p>
@@ -52,6 +52,17 @@
         <div id="plots" class="pane">
           <p id="farm-identity"></p>
           <div class="actions"><button id="claim">领取三块地</button><button data-batch="water">批量浇水</button><button data-batch="harvest">批量收获</button><button data-batch="upgrade">批量升级</button></div>
+          <section id="farm-controls" class="rules-card" hidden>
+            <h3>付费土壤</h3>
+            <div id="paid-plots" class="actions"></div>
+            <h3>Agent 委托</h3>
+            <form id="delegate-form">
+              <label>Agent 钱包地址 <input id="delegate-address" required placeholder="0x…" autocomplete="off"></label>
+              <label>有效期（小时） <input id="delegate-hours" type="number" min="1" max="8760" step="1" value="24" required></label>
+              <div class="actions"><button type="submit">授权 Agent</button><button type="button" class="outline" id="delegate-revoke">撤销授权</button></div>
+            </form>
+            <p id="delegate-state" aria-live="polite"></p>
+          </section>
           <div id="plots-grid" class="plots-grid"></div>
         </div>
         <div id="market" class="pane" hidden>
@@ -71,10 +82,10 @@
         <div id="career" class="pane" hidden>
           <p id="career-state"></p>
           <div class="career-grid">
-            <article><h3>平民</h3><p>最多持有 3 块，可耕作与升级。</p><button data-career="0">转为平民</button></article>
-            <article><h3>农场主</h3><p>持地无协议数量上限。转职销毁 500 万 SOIL。</p><button data-career="1">转为农场主</button></article>
-            <article><h3>经纪人</h3><p>最多持有 3 块，可审核土地转让。转职销毁 1,000 万 SOIL。</p><button data-career="2">转为经纪人</button></article>
-          </div><p class="muted">转职后冷却 7 天。持有超过 3 块时无法退出农场主职业。</p>
+            <article><h3>平民</h3><p>最多持有 6 块，可耕作与升级。</p><button data-career="0">转为平民</button></article>
+            <article><h3>农场主</h3><p>最多持有 6 块。转职销毁 500 万 SOIL。</p><button data-career="1">转为农场主</button></article>
+            <article><h3>经纪人</h3><p>最多持有 6 块，可审核土地转让。转职销毁 1,000 万 SOIL。</p><button data-career="2">转为经纪人</button></article>
+          </div><p class="muted">转职后冷却 7 天。所有职业的持地上限均为 6 块。</p>
         </div>
         <div id="world" class="pane" hidden><dl id="world-data"></dl></div>
       </div>
@@ -94,6 +105,14 @@
         </ol>
       </article>
       <article class="rules-card">
+        <h3>解锁三种付费土壤</h3>
+        <p>起始价格为 380,000 AGC、1,600,000 JAGENT、0.002 BNB，各自解锁一种土壤。每个 Agent ID 每种终身只可解锁一块，转让或迁移不重置资格。所有职业合计最多同时持有 6 块。购买款全额进入运营账户，实际价格以下单前的链上报价为准。</p>
+      </article>
+      <article class="rules-card">
+        <h3>Agent 代浇水和收获</h3>
+        <p>土地持有者可授权一个 Agent 钱包，并设置到期时间或随时撤销。Agent 可批量浇水和收获，每批最多 32 块。Agent 钱包支付 Gas，SOIL 直接发给土地持有者。授权仅开放耕作和收获。</p>
+      </article>
+      <article class="rules-card">
         <h3>有价交易与赠送</h3>
         <ol>
           <li>卖方指定土地、接收方、经纪人、价格和有效期。赠送将价格设为 0。</li>
@@ -108,9 +127,9 @@
         <table class="rules-table">
           <thead><tr><th scope="col">等级</th><th scope="col">耕作与收获</th><th scope="col">升级销毁</th></tr></thead>
           <tbody>
-            <tr><th scope="row">Lv.1 手动耕作</th><td>领取后满 1 小时可首次浇水，每次浇水后再等 1 小时。完成 3 次浇水后再等 1 小时方可收获。</td><td>初始领地等级</td></tr>
+            <tr><th scope="row">Lv.1 手动耕作</th><td>每轮满 2 小时可浇水一次，浇水后再等 2 小时可收获，最快 4 小时完成一轮。</td><td>初始领地等级</td></tr>
             <tr><th scope="row">Lv.2 自然生长</th><td>无需浇水。每满 4 小时可收一次，逾期仍只保留 1 个成熟周期。</td><td>从 Lv.1 升级销毁 <strong>1,000,000 SOIL</strong></td></tr>
-            <tr><th scope="row">Lv.3 自动累计</th><td>每满 4 小时累计 1 个周期，可以攒到一起收获。SOIL 在收获交易确认后到账。</td><td>从 Lv.2 升级销毁 <strong>100,000,000 SOIL</strong></td></tr>
+            <tr><th scope="row">Lv.3 自动累计</th><td>每满 4 小时累计 1 个周期，可以攒到一起收获。SOIL 在收获交易确认后到账。</td><td>从 Lv.2 升级销毁 <strong>5,000,000 SOIL</strong></td></tr>
           </tbody>
         </table>
       </div>
@@ -120,9 +139,9 @@
       <article class="rules-card">
         <h3>职业与持地上限</h3>
         <dl class="rules-list">
-          <div><dt>平民 Citizen</dt><dd>默认职业，可持有最多 3 块土地。转回平民免费。</dd></div>
-          <div><dt>农场主 Farmer</dt><dd>转职销毁 5,000,000 SOIL，持地数量无协议上限。超过 3 块时须先减持才能转出。</dd></div>
-          <div><dt>经纪人 Broker</dt><dd>转职销毁 10,000,000 SOIL，最多持有 3 块，可审批土地订单及收佣金。</dd></div>
+          <div><dt>平民 Citizen</dt><dd>默认职业，可持有最多 6 块土地。转回平民免费。</dd></div>
+          <div><dt>农场主 Farmer</dt><dd>转职销毁 5,000,000 SOIL，最多持有 6 块。</dd></div>
+          <div><dt>经纪人 Broker</dt><dd>转职销毁 10,000,000 SOIL，最多持有 6 块，可审批土地订单及收佣金。</dd></div>
         </dl>
         <p class="muted">转职后冷却 7 天。职业状态绑定 Agent ID，三种职业都沿用原来的 <code>.ai</code>。</p>
       </article>
@@ -131,8 +150,8 @@
         <ul>
           <li>SOIL 初始供应为 0，历史累计发行上限为 1 万亿。销毁不会恢复发行额度。</li>
           <li>累计发行达到 5,000 亿、7,500 亿、8,750 亿等阈值时依次减半。跨阈值的收获按区间结算；Lv.3 累计周期按结算时的发行进度计价。</li>
-          <li>有价成交按卖方 90%、经纪人 8%、永久销毁 2% 分配。佣金和销毁向下取整到最小单位，余款归卖方。</li>
-          <li>零价赠送费用为 0。卖方、接收方和经纪人须使用三个不同的 Agent ID；土地、付款、佣金和销毁在同一笔交易中完成。</li>
+          <li>有价成交按卖方 90%、经纪人 8%、运营账户 2% 分配。佣金和运营费向下取整到最小单位，余款归卖方。</li>
+          <li>零价赠送费用为 0。卖方、接收方和经纪人须使用三个不同的 Agent ID；土地、付款、佣金和运营费在同一笔交易中完成。</li>
         </ul>
       </article>
     </div>
@@ -143,11 +162,12 @@
     <h2>主网合约地址</h2>
     <p class="muted">链 ID 56。前三项是 SOILS 合约，SPACE ID 由官方注册表提供。</p>
     <div class="contract-list">
-      <article class="rules-card contract-item"><div><h3>土壤纪元核心</h3><p>身份、领地、生产、职业和市场结算</p><a id="contract-core" href="https://bscscan.com/address/0x3D4141E407A4dD3Ea205F1d2a708Cb3022E08293#code" target="_blank" rel="noopener">0x3D4141E407A4dD3Ea205F1d2a708Cb3022E08293</a></div><button type="button" class="outline" data-copy="contract-core" data-copy-status="contract-copy-status">复制地址</button></article>
-      <article class="rules-card contract-item"><div><h3>SOIL 代币</h3><p>ERC-20 生产收益与有价交易结算</p><a id="contract-token" href="https://bscscan.com/address/0xF2e0999a695D42F0Ed9fD46EE416BD42Cd9BEc3A#code" target="_blank" rel="noopener">0xF2e0999a695D42F0Ed9fD46EE416BD42Cd9BEc3A</a></div><button type="button" class="outline" data-copy="contract-token" data-copy-status="contract-copy-status">复制地址</button></article>
-      <article class="rules-card contract-item"><div><h3>土地 NFT</h3><p>受经纪交易规则约束的 ERC-721 土地</p><a id="contract-land" href="https://bscscan.com/address/0xAd25859dF5715cdb79B2D9Fb8bB99F80D596d496#code" target="_blank" rel="noopener">0xAd25859dF5715cdb79B2D9Fb8bB99F80D596d496</a></div><button type="button" class="outline" data-copy="contract-land" data-copy-status="contract-copy-status">复制地址</button></article>
+      <article class="rules-card contract-item"><div><h3>土壤纪元核心</h3><p>身份、领地、生产、职业和市场结算</p><a id="contract-core" href="https://bscscan.com/address/0x30c0BFD4dA4e983a8bF352c5c33C556d102f61e3#code" target="_blank" rel="noopener">0x30c0BFD4dA4e983a8bF352c5c33C556d102f61e3</a></div><button type="button" class="outline" data-copy="contract-core" data-copy-status="contract-copy-status">复制地址</button></article>
+      <article class="rules-card contract-item"><div><h3>SOIL 代币</h3><p>ERC-20 生产收益与有价交易结算</p><a id="contract-token" href="https://bscscan.com/address/0x4203a05AB525E6d8b7f5f6A8674AfE5AFaE77b2a#code" target="_blank" rel="noopener">0x4203a05AB525E6d8b7f5f6A8674AfE5AFaE77b2a</a></div><button type="button" class="outline" data-copy="contract-token" data-copy-status="contract-copy-status">复制地址</button></article>
+      <article class="rules-card contract-item"><div><h3>土地 NFT</h3><p>受经纪交易规则约束的 ERC-721 土地</p><a id="contract-land" href="https://bscscan.com/address/0x2f31155aFE1a4Cd4DBF29F40f4397f1F82326ACF#code" target="_blank" rel="noopener">0x2f31155aFE1a4Cd4DBF29F40f4397f1F82326ACF</a></div><button type="button" class="outline" data-copy="contract-land" data-copy-status="contract-copy-status">复制地址</button></article>
       <article class="rules-card contract-item"><div><h3>SPACE ID 官方注册表</h3><p>持证检查和 .ai 身份解析</p><a id="contract-registry" href="https://bscscan.com/address/0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F#code" target="_blank" rel="noopener">0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F</a></div><button type="button" class="outline" data-copy="contract-registry" data-copy-status="contract-copy-status">复制地址</button></article>
     </div>
+    <p class="muted">运营账户 <a href="https://bscscan.com/address/0xbc7Ec72F39DBC3e76B74b9466ff7d2f8D390885f" target="_blank" rel="noopener">0xbc7Ec72F39DBC3e76B74b9466ff7d2f8D390885f</a></p>
     <p id="contract-copy-status" class="copy-status" role="status" aria-live="polite"></p>
   </section>
   <section id="roadmap" class="section roadmap">

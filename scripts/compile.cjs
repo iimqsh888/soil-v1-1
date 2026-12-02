@@ -27,8 +27,10 @@ function compile(additional = {}) {
 }
 
 if (require.main === module) {
-    const compiled = compile();
-    const contracts = { ...compiled[origin], ...compiled[adapter] };
+    const current = 'contracts/SoilAgeV2.sol';
+    const compiled = compile({ [current]: { content: fs.readFileSync(path.join(root, current), 'utf8') } });
+    const contracts = { ...compiled[origin], ...compiled[adapter], ...compiled[current] };
+    const live = { SoilAge: contracts.SoilAgeV2, SoilToken: contracts.SaiToken, SoilLand: contracts.SaiLand };
     const target = path.join(root, 'artifacts');
     const consumers = [path.join(root, 'agent/abi')];
     const site = path.join(root, 'site/dist');
@@ -39,7 +41,7 @@ if (require.main === module) {
         const bytecode = '0x' + contract.evm.bytecode.object;
         fs.writeFileSync(path.join(target, name + '.json'), JSON.stringify({ abi: contract.abi, bytecode }, null, 2));
         for (const directory of consumers) {
-            const consumerAbi = name === 'SoilAge' ? contracts.SoilAgeMainnet.abi : contract.abi;
+            const consumerAbi = (live[name] ?? contract).abi;
             fs.writeFileSync(path.join(directory, name + '.json'), JSON.stringify(consumerAbi));
         }
         console.log(name, contract.evm.deployedBytecode.object.length / 2, 'runtime bytes');

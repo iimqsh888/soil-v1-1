@@ -1,7 +1,7 @@
-import { BrowserProvider, Contract, ZeroHash, id as hashHandle, formatUnits, parseUnits } from './ethers.js';
+import { BrowserProvider, Contract, ZeroAddress, ZeroHash, isAddress, id as hashHandle, formatUnits, parseUnits } from './ethers.js';
 
 const $ = id => document.getElementById(id);
-const read = path => fetch(path).then(response => {
+const read = path => fetch(path, { cache: 'no-cache' }).then(response => {
     if (!response.ok) throw new Error('无法加载 ' + path);
     return response.json();
 });
@@ -9,11 +9,11 @@ const registryAddress = '0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F';
 const demoName = 'farmer.ai';
 const careers = ['平民', '农场主', '经纪人'];
 const costs = [0n, parseUnits('5000000'), parseUnits('10000000')];
-const upgradeCost = level => parseUnits(level === 1 ? '1000000' : '100000000');
+const upgradeCost = level => parseUnits(level === 1 ? '1000000' : '5000000');
 const unit = value => formatUnits(value).replace(/\.0$/, '');
 const fresh = () => ({ time: 0, claimed: false, plots: [], issued: '10000000000000000000000000', balance: '0', buyerBalance: '10000000000000000000000000', burned: '0', career: 0, changed: null, orders: [] });
 let demo;
-try { demo = JSON.parse(localStorage.getItem('soils-demo-2')) ?? fresh(); }
+try { demo = JSON.parse(localStorage.getItem('soils-demo-current')) ?? fresh(); }
 catch { demo = fresh(); }
 let chain;
 let selectedOrder;
@@ -67,7 +67,7 @@ async function run(action) {
     try {
         await action();
         if (!chain) {
-            try { localStorage.setItem('soils-demo-2', JSON.stringify(demo)); } catch {}
+            try { localStorage.setItem('soils-demo-current', JSON.stringify(demo)); } catch {}
         }
         await refresh();
     } catch (error) {
@@ -83,9 +83,9 @@ async function run(action) {
     }
 }
 function demoPlot(plot) {
-    const next = plot.checkpoint + (plot.level === 1 ? 1 : 4);
+    const next = plot.checkpoint + (plot.level === 1 ? 2 : 4);
     const remaining = Math.max(0, next - demo.time);
-    const cycles = remaining ? 0 : plot.level === 1 && plot.waters < 3 ? 0
+    const cycles = remaining ? 0 : plot.level === 1 && plot.waters < 1 ? 0
         : plot.level < 3 ? 1 : Math.floor((demo.time - plot.checkpoint) / 4);
     return { ...plot, remaining: remaining * 3600, cycles, reward: BigInt(cycles) * parseUnits('10000') };
 }
@@ -97,8 +97,9 @@ async function loadPlots() {
     const width = Math.max(0, Math.min(24, Number(count) - start));
     const ids = await Promise.all(Array.from({ length: width }, (_, index) => land.tokenOfOwnerByIndex(address, start + index)));
     const entries = await Promise.all(ids.map(async id => {
-        const [plot, next, cycles, reward] = await farm.getLandState(id);
-        return { id: String(id), level: Number(plot.level), waters: Number(plot.waters),
+        const [[plot, next, cycles, reward], kind] = await Promise.all([farm.getLandState(id), farm.landTypes(id)]);
+        const label = ['初始土壤', 'AGC 土壤', 'JAGENT 土壤', 'BNB 土壤'][Number(kind)];
+        return { id: String(id), level: Number(plot.level), label, waters: Number(plot.waters),
             remaining: Math.max(0, Number(next) - block.timestamp), cycles: Number(cycles), reward };
     }));
     if (count > 24n) {
@@ -115,14 +116,14 @@ function renderPlots(plots) {
     if (!plots.length) area.append(el('p', '当前钱包没有土地。'));
     for (const plot of plots) {
         const card = el('article');
-        card.append(el('h3', '🟫 #' + plot.id + ' · Lv.' + plot.level));
-        card.append(el('p', plot.level === 1 ? '浇水进度 ' + plot.waters + ' / 3'
+        card.append(el('h3', '🟫 #' + plot.id + ' · Lv.' + plot.level + ' · ' + (plot.label ?? '初始土壤')));
+        card.append(el('p', plot.level === 1 ? '浇水进度 ' + plot.waters + ' / 1'
             : plot.level === 2 ? '自动灌溉 · 手动收获' : '自动累积 · 链上结算'));
         card.append(el('p', plot.remaining ? '下次操作约 ' + Math.ceil(plot.remaining / 60) + ' 分钟后'
             : plot.cycles ? '待结算 ' + unit(plot.reward) + ' SOIL' : '可浇水'));
         const actions = el('div');
         actions.className = 'actions';
-        if (plot.level === 1 && plot.waters < 3 && !plot.remaining) {
+        if (plot.level === 1 && plot.waters < 1 && !plot.remaining) {
             actions.append(button('浇水', () => act('water', [plot])));
         }
         if (plot.cycles) {
@@ -135,7 +136,7 @@ function renderPlots(plots) {
     if (plots.pager) area.append(plots.pager);
     for (const control of document.querySelectorAll('[data-batch]')) {
         control.onclick = () => run(() => act(control.dataset.batch, plots.filter(plot =>
-            control.dataset.batch === 'water' ? plot.level === 1 && plot.waters < 3 && !plot.remaining
+            control.dataset.batch === 'water' ? plot.level === 1 && plot.waters < 1 && !plot.remaining
                 : plot.cycles && (control.dataset.batch !== 'upgrade' || plot.level < 3))));
     }
 }
@@ -162,20 +163,21 @@ async function agentId(value = $('agent')?.value.trim()) {
     if (resolved === ZeroHash) throw new Error('没有解析到有效的 Agent ID。');
     return resolved;
 }
-async function send(method, args, spend = 0n) {
-    const { farm, token, address, farmAddress, signer } = chain;
+async function send(method, args, spend = 0n, payment = chain.token, value = 0n) {
+    const { farm, address, farmAddress, signer } = chain;
     if (getAddressKey(await signer.getAddress()) !== getAddressKey(address)) throw new Error('钱包账户已变更，请刷新。');
     const values = await Promise.all(args);
-    if (spend && await token.allowance(address, farmAddress) < spend) {
-        if (await token.balanceOf(address) < spend) throw new Error('SOIL 余额不足。请先收获。');
-        await token.approve.staticCall(farmAddress, spend);
-        const tx = await token.approve(farmAddress, spend);
+    if (spend && await payment.allowance(address, farmAddress) < spend) {
+        if (await payment.balanceOf(address) < spend) throw new Error('支付代币余额不足。');
+        await payment.approve.staticCall(farmAddress, spend);
+        const tx = await payment.approve(farmAddress, spend);
         notice('等待确认精确额度授权 ' + tx.hash);
         await tx.wait();
     }
-    await farm[method].staticCall(...values);
-    await farm[method].estimateGas(...values);
-    const tx = await farm[method](...values);
+    const overrides = { value };
+    await farm[method].staticCall(...values, overrides);
+    await farm[method].estimateGas(...values, overrides);
+    const tx = await farm[method](...values, overrides);
     notice('等待链上确认 ' + tx.hash);
     const receipt = await tx.wait();
     notice('已确认 ' + receipt.hash);
@@ -195,10 +197,10 @@ async function connect() {
         provider.getSigner(), ...['SoilAge', 'SoilToken', 'SoilLand', 'IAgentIdentity'].map(name => read('abi/' + name + '.json'))
     ]);
     const farm = new Contract(config.soilAge, farmAbi, signer);
-    const [tokenAddress, landAddress, identityAddress, address] = await Promise.all([
-        farm.token(), farm.land(), farm.identity(), signer.getAddress()
+    const [tokenAddress, landAddress, identityAddress, address, agc, jagent] = await Promise.all([
+        farm.token(), farm.land(), farm.identity(), signer.getAddress(), farm.agcAsset(), farm.jagentAsset()
     ]);
-    chain = { provider, signer, farm, address, farmAddress: config.soilAge, page: 0, names: new Map(),
+    chain = { provider, signer, farm, address, agc, jagent, farmAddress: config.soilAge, page: 0, names: new Map(),
         registry: Number(config.chainId) === 56 ? new Contract(registryAddress,
             ['function handleOf(address) view returns (string)'], provider) : null,
         token: new Contract(tokenAddress, tokenAbi, signer), land: new Contract(landAddress, landAbi, signer),
@@ -252,8 +254,8 @@ async function changeCareer(career) {
 }
 function split(price) {
     const broker = price * 8n / 100n;
-    const burned = price * 2n / 100n;
-    return [price - broker - burned, broker, burned].map(unit);
+    const treasuryFee = price * 2n / 100n;
+    return [price - broker - treasuryFee, broker, treasuryFee].map(unit);
 }
 async function createOrder(form) {
     const data = new FormData(form);
@@ -322,10 +324,9 @@ async function orderAction(order, method, authorized) {
         const ready = demoPlot(plot);
         if (ready.cycles) await act('harvest', [ready]);
         const commission = price * 8n / 100n;
-        const burned = price * 2n / 100n;
-        demo.balance = String(BigInt(demo.balance) + price - commission - burned);
+        const treasuryFee = price * 2n / 100n;
+        demo.balance = String(BigInt(demo.balance) + price - commission - treasuryFee);
         demo.buyerBalance = String(BigInt(demo.buyerBalance) - price);
-        demo.burned = String(BigInt(demo.burned) + burned);
         demo.plots = demo.plots.filter(item => item.id !== order.tokenId);
         order.outcome = 3;
     }
@@ -346,7 +347,7 @@ async function renderOrders() {
         item.append(el('p', '经纪人 ' + (order.broker ?? '未能读取 .ai') + ' · ' + (order.approved ? '已同意' : '待批准')));
         item.append(el('p', '接收方 ' + (order.buyer ?? '未能读取 .ai') + ' · ' + (order.accepted ? '已确认' : '待确认')));
         const shares = split(BigInt(order.price));
-        item.append(el('p', '卖家 ' + shares[0] + ' / 经纪人 ' + shares[1] + ' / 销毁 ' + shares[2] + ' SOIL'));
+        item.append(el('p', '卖家 ' + shares[0] + ' / 经纪人 ' + shares[1] + ' / 运营 ' + shares[2] + ' SOIL'));
         if (!order.outcome && !expired) {
             const reward = chain ? (await chain.farm.getLandState(order.tokenId)).reward
                 : demoPlot(demo.plots.find(plot => plot.id === order.tokenId) ?? { level: 1, checkpoint: demo.time, waters: 0 }).reward;
@@ -385,6 +386,7 @@ async function refresh() {
             id === ZeroHash ? undefined : farm.profiles(id).then(profile => Number(profile.career)),
             displayName(address, id)
         ]);
+        await renderFarmControls(id);
         balance = funds;
         world = [...state, owned, identities];
     } else {
@@ -403,6 +405,42 @@ async function refresh() {
     ]));
     if (!$('market').hidden) await renderOrders();
 }
+async function renderFarmControls(id) {
+    const { farm, agc, jagent, signer, provider } = chain;
+    const controls = $('farm-controls');
+    controls.hidden = id === ZeroHash;
+    if (controls.hidden) return;
+    const [profile, grant, block] = await Promise.all([farm.profiles(id), farm.farmGrants(id), provider.getBlock('latest')]);
+    $('delegate-state').textContent = grant.expires > BigInt(block.timestamp)
+        ? '当前授权 ' + grant.delegate + '，到期 ' + new Date(Number(grant.expires) * 1000).toLocaleString()
+        : '当前没有有效委托';
+    const offers = await Promise.all([[agc, 'AGC'], [jagent, 'JAGENT'], [ZeroAddress, 'BNB']].map(async ([asset, label], index) => {
+        const [price, unlocked] = await Promise.all([farm.landPrices(asset), farm.unlockedLandTypes(id, index + 1)]);
+        const control = button(unlocked ? label + ' 已解锁' : price === 0n ? label + ' 暂停购买' : unit(price) + ' ' + label + ' 解锁', async () => {
+            const latest = await provider.getBlock('latest');
+            const native = asset === ZeroAddress;
+            const payment = native ? chain.token : new Contract(asset, [
+                'function allowance(address,address) view returns (uint256)',
+                'function balanceOf(address) view returns (uint256)',
+                'function approve(address,uint256) returns (bool)'
+            ], signer);
+            await send('buyLand', [id, asset, price, latest.timestamp + 600], native ? 0n : price, payment, native ? price : 0n);
+        });
+        control.disabled = !profile.claimed || unlocked || price === 0n;
+        return control;
+    }));
+    $('paid-plots').replaceChildren(...offers);
+}
+$('delegate-form').onsubmit = event => {
+    event.preventDefault();
+    run(async () => {
+        const address = $('delegate-address').value.trim();
+        if (!isAddress(address) || address === ZeroAddress) throw new Error('请输入有效的 Agent 钱包地址。');
+        const block = await chain.provider.getBlock('latest');
+        await send('setFarmDelegate', [agentId(), address, block.timestamp + Number($('delegate-hours').value) * 3600]);
+    });
+};
+$('delegate-revoke').onclick = () => run(() => send('setFarmDelegate', [agentId(), ZeroAddress, 0]));
 document.querySelectorAll('[data-tab]').forEach(control => control.onclick = () => {
     if (busy) return;
     document.querySelectorAll('[data-tab]').forEach(item => item.setAttribute('aria-pressed', String(item === control)));
@@ -431,7 +469,7 @@ $('create-order').onsubmit = event => {
 $('create-order').elements.price.oninput = event => {
     try {
         const price = parseUnits(event.target.value);
-        $('split').textContent = price < 0n ? '' : '卖家 / 经纪人 / 销毁 ' + split(price).join(' / ') + ' SOIL';
+        $('split').textContent = price < 0n ? '' : '卖家 / 经纪人 / 运营 ' + split(price).join(' / ') + ' SOIL';
     } catch { $('split').textContent = ''; }
 };
 run(async () => {});

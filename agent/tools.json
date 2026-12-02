@@ -404,6 +404,180 @@
         "required": [],
         "additionalProperties": false
       }
+    },
+    {
+      "name": "land_price",
+      "method": "landPrices",
+      "mutability": "view",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "arg0": {
+            "type": "string",
+            "description": "payment asset address; zero address for BNB"
+          }
+        },
+        "required": [
+          "arg0"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "land_unlocked",
+      "method": "unlockedLandTypes",
+      "mutability": "view",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "arg0": {
+            "type": "string",
+            "description": "bytes32 Agent ID"
+          },
+          "arg1": {
+            "type": "string",
+            "description": "1 AGC, 2 JAGENT, 3 BNB"
+          }
+        },
+        "required": [
+          "arg0",
+          "arg1"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "farm_delegate",
+      "method": "farmGrants",
+      "mutability": "view",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "arg0": {
+            "type": "string",
+            "description": "bytes32 Agent ID"
+          }
+        },
+        "required": [
+          "arg0"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "set_farm_delegate",
+      "method": "setFarmDelegate",
+      "mutability": "nonpayable",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "bytes32 Agent ID"
+          },
+          "delegate": {
+            "type": "string",
+            "description": "Agent wallet; zero address revokes"
+          },
+          "expires": {
+            "type": "string",
+            "description": "Unix seconds"
+          }
+        },
+        "required": [
+          "id",
+          "delegate",
+          "expires"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "water_for",
+      "method": "waterFor",
+      "mutability": "nonpayable",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "bytes32 Agent ID"
+          },
+          "ids": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 32,
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "ids"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "harvest_for",
+      "method": "harvestFor",
+      "mutability": "nonpayable",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "bytes32 Agent ID"
+          },
+          "ids": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 32,
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "ids"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "buy_land",
+      "method": "buyLand",
+      "mutability": "payable",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "bytes32 Agent ID"
+          },
+          "asset": {
+            "type": "string",
+            "description": "payment token; zero address for BNB"
+          },
+          "expectedPrice": {
+            "type": "string",
+            "description": "payment amount in base units"
+          },
+          "deadline": {
+            "type": "string",
+            "description": "Unix seconds"
+          }
+        },
+        "required": [
+          "id",
+          "asset",
+          "expectedPrice",
+          "deadline"
+        ],
+        "additionalProperties": false
+      }
     }
   ],
   "broker_inbox": {

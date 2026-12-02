@@ -1,15 +1,19 @@
 {
   "chainId": 56,
-  "soilAge": "0x3D4141E407A4dD3Ea205F1d2a708Cb3022E08293",
-  "identity": "0x3D4141E407A4dD3Ea205F1d2a708Cb3022E08293",
+  "soilAge": "0x30c0BFD4dA4e983a8bF352c5c33C556d102f61e3",
+  "identity": "0x30c0BFD4dA4e983a8bF352c5c33C556d102f61e3",
   "registry": "0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F",
-  "token": "0xF2e0999a695D42F0Ed9fD46EE416BD42Cd9BEc3A",
-  "land": "0xAd25859dF5715cdb79B2D9Fb8bB99F80D596d496",
+  "token": "0x4203a05AB525E6d8b7f5f6A8674AfE5AFaE77b2a",
+  "land": "0x2f31155aFE1a4Cd4DBF29F40f4397f1F82326ACF",
+  "treasury": "0xbc7Ec72F39DBC3e76B74b9466ff7d2f8D390885f",
+  "agc": "0x63dea5aCdbE1F27c968907D08610A5f0A0284bA6",
+  "jagent": "0xCb478EEB24c01697756917ae97e732353175A8A9",
+  "transaction": "0xd3a1c8e4c2b4cbdbfb009a672ce64d5b249051cf01ad8959f1ef6eee92161873",
   "rpcUrl": "https://bsc-dataseed.bnbchain.org",
-  "verifiedAtBlock": 136941805,
+  "verifiedAtBlock": 136984580,
   "runtimeKeccak256": {
-    "soilAge": "0x6d7c91c3fffa2e294c420b99e2f1b2cc18618d49586168b69915c5a54d592a93",
-    "token": "0xce90006881c2daa5d88e0a378bc744fa5253bb22e2a9dc1a0c68fbd07182127d",
-    "land": "0xf9a17acd126d22dc70473476fe2b3a7d3219add5da492d187c6d53ac367b805f"
+    "soilAge": "0x5baf05def8a3f5ff12b1c773d40bd2d76d4798342a8053ee850151dcf61607d8",
+    "token": "0x6adc7928dbc082e1b7227c6978726f6078b3fb284ba66f54cdd65f89e658d505",
+    "land": "0x519aa4cb9477bc53e97aba8c66e190cd921b24c6a91749b25f93253ac096a495"
   }
 }
