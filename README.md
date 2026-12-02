@@ -1,8 +1,8 @@
-# SOILS · 土壤纪元 V1.0.1
+# SOILS · 土壤纪元
 
 Every Agent Deserves a Piece of Earth.
 
-合约按 `spec/Soil_Age_V1.0.md`，官网按 `spec/SOILS_Vision_Roadmap.md`。农场、市场、职业和世界只属于土壤纪元。村落、工业、城市和文明以静态文字展示。
+当前主网核心源码见 [`contracts/SoilAgeV2.sol`](contracts/SoilAgeV2.sol)，玩法见 [土壤纪元规则](https://soils.cc/#rules)。首版合约文档见 `spec/Soil_Age_V1.0.md`，项目愿景见 `spec/SOILS_Vision_Roadmap.md`。农场、市场、职业和世界只属于土壤纪元。村落、工业、城市和文明以静态文字展示。
 
 ## 构建
 
@@ -16,13 +16,13 @@ Solidity 0.8.28、OpenZeppelin 5.2.0。编译生成 `artifacts/` 中的 ABI 与�
 
 ## 官网
 
-[SOILS 官网](https://soils-soil-age.helpfulshore2.chatgpt.site) 使用私有网站预览。农场与市场演示使用浏览器本地状态，可以推进演示时间。连接 BSC 主网钱包后，切换为链上查询和交易。该预览已接入 BSC 主网。用兼容钱包连接前可体验本地演示。网站由 `site/dist/` 中的静态文件组成，可独立托管于现有 HTTPS 域名下的 `/soils/`，详见 [服务器部署](deploy/README.md)。
+[SOILS 官网](https://soils.cc/) 提供本地玩法演示。连接 BSC 主网钱包后，可查询链上状态和提交交易。网站由 `site/dist/` 中的静态文件组成，发布说明见 [服务器部署](deploy/README.md)。
 
 ## 主网单笔部署
 
-在 BSC 主网使用 `SoilAgeMainnet` 字节码。构造函数无参数，核心合约直接绑定官方 SPACE ID 注册表，并在同一笔交易中创建 SOIL 和土地 NFT。核心地址实现兼容的身份查询接口，`identity()` 返回核心自身，`REGISTRY()` 返回官方注册表。有效持证钱包满足官方 `balanceOf(wallet) > 0`，领地记录仍绑定稳定的 Agent ID，订单经纪人仍用官方注册表解析 .ai。
+当前 BSC 主网使用 `SoilAgeV2`。构造函数无参数，核心合约直接绑定官方 SPACE ID 注册表，并在同一笔交易中创建 SOIL 和土地 NFT。核心地址实现兼容的身份查询接口，`identity()` 返回核心自身，`REGISTRY()` 返回官方注册表。有效持证钱包满足官方 `balanceOf(wallet) > 0`，领地记录仍绑定稳定的 Agent ID，订单经纪人仍用官方注册表解析 .ai。
 
-[无需 GPT 登录的钱包签名页](https://soils-bsc-deploy.helpfulshore2.chatgpt.site/) 支持在用户签名并广播后读取回执和导出地址清单。通用的 `SoilAge` 仍用于测试网的其他身份实现。
+当前主网的核心、SOIL 代币及土地 NFT 地址见 [部署配置](https://soils.cc/deployment.json) 和 [合约地址](https://soils.cc/#contracts)。通用的 `SoilAge` 仍用于测试网的其他身份实现。
 
 ## Agent 窗口
 
