@@ -6,7 +6,16 @@ const read = path => fetch(path, { cache: 'no-cache' }).then(response => {
     if (!response.ok) throw new Error(t('无法加载 ') + path);
     return response.json();
 });
-async function verifyPublicPrices() {
+function showPublicPriceError() {
+    for (const name of ['agc', 'jagent', 'bnb']) $('paid-price-' + name).textContent = t('实时状态暂不可用');
+    $('paid-status').textContent = t('无法读取链上实时报价。连接钱包后可通过钱包 RPC 核对。');
+}
+
+function showHalvingError() {
+    $('halving-status').textContent = t('暂时无法读取链上发行量。');
+}
+
+async function loadPublicState() {
     const config = await read('deployment.json');
     const provider = new JsonRpcProvider(config.rpcUrl, undefined, { batchMaxCount: 1 });
     try {
@@ -14,24 +23,57 @@ async function verifyPublicPrices() {
         const abi = await read('abi/SoilAge.json');
         const farm = new Contract(config.soilAge, abi, provider);
         const blockTag = await provider.getBlockNumber();
-        const [agc, jagent, treasury] = await Promise.all([
-            farm.agcAsset({ blockTag }), farm.jagentAsset({ blockTag }), farm.treasury({ blockTag })
+        await Promise.all([
+            verifyPublicPrices(config, provider, farm, blockTag).catch(showPublicPriceError),
+            showHalvingProgress(farm, blockTag).catch(showHalvingError)
         ]);
-        if (agc !== config.agc || jagent !== config.jagent || treasury !== config.treasury) throw new Error('Unexpected payment configuration');
-        const assets = [[agc, 'AGC'], [jagent, 'JAGENT'], [ZeroAddress, 'BNB']];
-        const quotes = await Promise.all(assets.map(async ([asset, label]) => {
-            const price = await farm.landPrices(asset, { blockTag });
-            if (asset !== ZeroAddress && await provider.getCode(asset, blockTag) === '0x') throw new Error('Missing payment token');
-            return [label, price];
-        }));
-        for (const [label, price] of quotes) {
-            $('paid-price-' + label.toLowerCase()).textContent = price > 0n
-                ? unit(price) + ' ' + label + t(' · 已启用') : t('已暂停购买');
-        }
-        $('paid-status').textContent = t('已核对 BSC 主网区块 #') + blockTag;
     } finally {
         provider.destroy();
     }
+}
+
+async function verifyPublicPrices(config, provider, farm, blockTag) {
+    const [agc, jagent, treasury] = await Promise.all([
+        farm.agcAsset({ blockTag }), farm.jagentAsset({ blockTag }), farm.treasury({ blockTag })
+    ]);
+    if (agc !== config.agc || jagent !== config.jagent || treasury !== config.treasury) throw new Error('Unexpected payment configuration');
+    const assets = [[agc, 'AGC'], [jagent, 'JAGENT'], [ZeroAddress, 'BNB']];
+    const quotes = await Promise.all(assets.map(async ([asset, label]) => {
+        const price = await farm.landPrices(asset, { blockTag });
+        if (asset !== ZeroAddress && await provider.getCode(asset, blockTag) === '0x') throw new Error('Missing payment token');
+        return [label, price];
+    }));
+    for (const [label, price] of quotes) {
+        $('paid-price-' + label.toLowerCase()).textContent = price > 0n
+            ? unit(price) + ' ' + label + t(' · 已启用') : t('已暂停购买');
+    }
+    $('paid-status').textContent = t('已核对 BSC 主网区块 #') + blockTag;
+}
+
+async function showHalvingProgress(farm, blockTag) {
+    const [[issued, , , reward, next], cap] = await Promise.all([
+        farm.getEmissionState({ blockTag }), farm.CAP({ blockTag })
+    ]);
+    const first = cap / 2n;
+    const reached = issued >= first;
+    const progress = reached ? 10000n : issued * 10000n / first;
+    const number = new Intl.NumberFormat(document.documentElement.lang);
+    const decimal = number.formatToParts(0.1).find(part => part.type === 'decimal').value;
+    const amount = value => {
+        const [whole, fraction] = unit(value).replace(/(\.\d*?)0+$/, '$1').split('.');
+        return number.format(BigInt(whole)) + (fraction ? decimal + fraction : '');
+    };
+    $('halving-summary').textContent = t('累计发行 ') + amount(issued) + ' / ' + amount(first) + ' SOIL';
+    $('halving-percent').textContent = number.format(Number(progress) / 100) + '%';
+    $('halving-progress').value = Number(progress);
+    $('halving-progress').setAttribute('aria-valuetext', $('halving-percent').textContent);
+    const milestone = reached
+        ? t('首次减半门槛已达成')
+        : t('距离首次减半还差 ') + amount(first - issued) + ' SOIL';
+    const upcoming = reached && next > issued ? ' · ' + t('下一减半门槛 ') + amount(next) + ' SOIL' : '';
+    $('halving-next').textContent = milestone + upcoming + ' · ' + t('当前每周期奖励 ') + unit(reward) + ' SOIL';
+    $('halving-data').hidden = false;
+    $('halving-status').textContent = t('已核对 BSC 主网区块 #') + blockTag;
 }
 
 const registryAddress = '0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F';
@@ -503,7 +545,7 @@ $('create-order').elements.price.oninput = event => {
 };
 run(async () => {});
 
-verifyPublicPrices().catch(() => {
-    for (const name of ['agc', 'jagent', 'bnb']) $('paid-price-' + name).textContent = t('实时状态暂不可用');
-    $('paid-status').textContent = t('无法读取链上实时报价。连接钱包后可通过钱包 RPC 核对。');
+loadPublicState().catch(() => {
+    showPublicPriceError();
+    showHalvingError();
 });

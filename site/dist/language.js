@@ -1,4 +1,9 @@
 const english = {
+    "暂时无法读取链上发行量。": "Live on-chain issuance is temporarily unavailable.",
+    "累计发行": "Lifetime issuance",
+    "首次减半门槛已达成": "First halving threshold reached",
+    "距离首次减半还差": "Remaining until the first halving",
+    "下一减半门槛": "Next halving threshold",
     "无法加载": "Could not load",
     "· 已启用": "· Enabled",
     "已暂停购买": "Purchases paused",
