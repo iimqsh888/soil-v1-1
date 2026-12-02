@@ -57,25 +57,39 @@ switch_release() {
   rmdir "$dir"
 }
 
+check_file() {
+  local route=$1 expected=$2
+  if ! get soils.cc "$route" > "$work/response"; then
+    echo "Live check failed: could not fetch soils.cc$route" >&2
+    return 1
+  fi
+  if ! cmp -s "$release/$expected" "$work/response"; then
+    echo "Live check failed: soils.cc$route does not match release file $expected" >&2
+    return 1
+  fi
+}
+
+check_other_site() {
+  if ! get 3shape.cc / > "$work/current-home" ||
+     ! cmp -s "$work/previous-home" "$work/current-home"; then
+    echo 'Live check failed: 3shape.cc homepage could not be verified.' >&2
+    return 1
+  fi
+}
+
 get 3shape.cc / > "$work/previous-home"
 switch_release "$release"
 if ! {
-  get soils.cc / > "$work/home" &&
-  grep -Fq '土壤纪元玩法与合约规则' "$work/home" &&
-  get soils.cc /skill.html > "$work/skill" &&
-  grep -Fq '一键复制' "$work/skill" &&
-  get soils.cc /en.html > "$work/home-en" &&
-  grep -Fq 'Paid Soil and Payment Methods' "$work/home-en" &&
-  get soils.cc /skill-en.html > "$work/skill-en" &&
-  grep -Fq 'Copy Prompt' "$work/skill-en" &&
-  get soils.cc /deployment.json > "$work/chain" &&
-  cmp -s "$release/deployment.json" "$work/chain" &&
-  get soils.cc /abi/SoilAge.json >/dev/null &&
-  get 3shape.cc / > "$work/current-home" &&
-  cmp -s "$work/previous-home" "$work/current-home"
+  check_file / index.html &&
+  check_file /en.html en.html &&
+  check_file /skill.html skill.html &&
+  check_file /skill-en.html skill-en.html &&
+  check_file /deployment.json deployment.json &&
+  check_file /abi/SoilAge.json abi/SoilAge.json &&
+  check_other_site
 }; then
   switch_release "$previous"
   echo 'Live checks failed. The previous SOILS release was restored.' >&2
   exit 1
 fi
-echo 'PASS https://soils.cc/ and https://soils.cc/skill.html'
+echo 'PASS https://soils.cc/ and https://soils.cc/en.html'
