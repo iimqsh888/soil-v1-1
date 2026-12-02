@@ -1,27 +1,41 @@
-async function copyText(text, field) {
-    if (navigator.clipboard && window.isSecureContext) {
-        try {
-            await navigator.clipboard.writeText(text);
-            return true;
-        } catch {}
-    }
+function copyDuringClick(text) {
+    if (typeof document.execCommand !== 'function') return false;
 
-    const input = field ?? document.createElement('textarea');
-    if (!field) {
-        input.value = text;
-        input.readOnly = true;
-        input.className = 'copy-buffer';
-        document.body.append(input);
-    }
-    input.focus();
-    input.select();
-    input.setSelectionRange(0, text.length);
+    const input = document.createElement('textarea');
+    input.value = text;
+    input.readOnly = true;
+    input.className = 'copy-buffer';
+    document.body.append(input);
+
+    let populated = false;
+    const onCopy = event => {
+        if (!event.clipboardData) return;
+        event.clipboardData.setData('text/plain', text);
+        event.preventDefault();
+        populated = true;
+    };
+    document.addEventListener('copy', onCopy);
     try {
-        return document.execCommand('copy');
+        input.focus({ preventScroll: true });
+        input.select();
+        input.setSelectionRange(0, text.length);
+        return document.execCommand('copy') && populated;
     } catch {
         return false;
     } finally {
-        if (!field) input.remove();
+        document.removeEventListener('copy', onCopy);
+        input.remove();
+    }
+}
+
+async function copyText(text) {
+    if (copyDuringClick(text)) return true;
+    if (!window.isSecureContext || typeof navigator.clipboard?.writeText !== 'function') return false;
+    try {
+        await navigator.clipboard.writeText(text);
+        return true;
+    } catch {
+        return false;
     }
 }
 
@@ -41,10 +55,10 @@ for (const button of document.querySelectorAll('[data-copy]')) {
         const status = document.getElementById(button.dataset.copyStatus);
         const field = target instanceof HTMLTextAreaElement ? target : null;
         const text = (field?.value ?? target.textContent).trim();
-        const copied = await copyText(text, field);
+        const copied = await copyText(text);
         if (copied) button.focus();
         showCopyFeedback(status, english
-            ? (copied ? 'Copied to clipboard.' : 'Automatic copy failed. Select and copy the text manually.')
+            ? (copied ? 'Copied to clipboard.' : 'Copy failed. Tap to retry.')
             : (copied ? '已复制到剪贴板。' : '无法自动复制，请再点一次。'));
     });
 }
