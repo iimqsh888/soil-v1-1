@@ -149,6 +149,20 @@ server {
 EOF
 apply "$work/https.conf"
 
+ready=false
+for attempt in {1..10}; do
+  if curl -fsS --max-time 5 --resolve "$host:443:127.0.0.1" "https://$host/" -o /dev/null 2>"$work/https-check.err"; then
+    ready=true
+    break
+  fi
+  sleep 1
+done
+if ! $ready; then
+  cat "$work/https-check.err" >&2
+  echo "Nginx was reloaded, but $host did not pass HTTPS verification." >&2
+  exit 1
+fi
+
 for route in / /deployment.json /abi/SoilAge.json /skill.md; do
   curl -fsS --max-time 12 --resolve "$host:443:127.0.0.1" "https://$host$route" -o /dev/null
 done
