@@ -20,7 +20,7 @@ contract SaiToken is ERC20 {
     error Unauthorized();
     error CapExceeded();
 
-    constructor() ERC20("Soil Agent", "SAI") {}
+    constructor() ERC20("Soil Agent", "SOIL") {}
 
     function issue(address recipient, uint256 amount) external {
         if (msg.sender != farm) revert Unauthorized();
