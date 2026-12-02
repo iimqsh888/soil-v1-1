@@ -37,8 +37,11 @@ contract SaiToken is ERC20 {
     }
 }
 
+enum LandType { Starter, Agc, Jagent, Bnb }
+
 interface ILandLevel {
     function landLevel(uint256 tokenId) external view returns (uint8);
+    function landTypes(uint256 tokenId) external view returns (LandType);
 }
 
 contract SaiLand is ERC721Enumerable {
@@ -73,13 +76,17 @@ contract SaiLand is ERC721Enumerable {
     function tokenURI(uint256 id) public view override returns (string memory) {
         _requireOwned(id);
         uint8 level = ILandLevel(farm).landLevel(id);
+        LandType kind = ILandLevel(farm).landTypes(id);
+        string memory kindName = kind == LandType.Agc ? "AGC"
+            : kind == LandType.Jagent ? "JAGENT" : kind == LandType.Bnb ? "BNB" : "Starter";
         string memory mode = level == 1 ? "Manual" : level == 2 ? "Irrigated" : "Automatic";
         string memory svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#80512f"/></svg>';
         return string.concat("data:application/json;base64,", Base64.encode(bytes(string.concat(
             '{"name":"SOILS V2 Land #', Strings.toString(id),
             '","description":"Soil Age land","image":"data:image/svg+xml;base64,', Base64.encode(bytes(svg)),
             '","attributes":[{"trait_type":"Era","value":"Soil Age"},{"trait_type":"Level","value":',
-            Strings.toString(level), '},{"trait_type":"ProductionMode","value":"', mode, '"}]}'
+            Strings.toString(level), '},{"trait_type":"ProductionMode","value":"', mode,
+            '"},{"trait_type":"LandType","value":"', kindName, '"}]}'
         ))));
     }
 }
@@ -89,15 +96,20 @@ abstract contract SoilAgeV2Core is ReentrancyGuard {
 
     uint256 public constant HOLDING_LIMIT = 6;
     address payable public immutable treasury;
+    address public immutable agcAsset;
+    address public immutable jagentAsset;
+    mapping(uint256 => LandType) public landTypes;
+    mapping(bytes32 => mapping(LandType => bool)) public unlockedLandTypes;
     // A zero price disables the asset. address(0) represents native BNB.
     mapping(address => uint256) public landPrices;
 
     error TreasuryOnly();
     error InvalidPayment();
     error FreeClaimRequired();
+    error LandTypeAlreadyUnlocked();
 
     event LandPriceChanged(address indexed asset, uint256 price);
-    event LandPurchased(bytes32 indexed id, uint256 indexed tokenId, address indexed asset, uint256 price);
+    event LandPurchased(bytes32 indexed id, uint256 indexed tokenId, address indexed asset, LandType kind, uint256 price);
     enum Career { Citizen, Farmer, Broker }
     enum Outcome { Open, Cancelled, Rejected, Settled }
     struct Profile { address wallet; address pending; uint64 changedAt; Career career; bool claimed; }
@@ -158,8 +170,10 @@ abstract contract SoilAgeV2Core is ReentrancyGuard {
     event OrderSettled(uint256 indexed orderId, uint256 sellerAmount, uint256 brokerAmount, uint256 treasuryFee);
 
     constructor(IAgentIdentity adapter, address treasury_, address agc, address jagent) {
-        if (treasury_ == address(0) || agc == jagent) revert InvalidPayment();
+        if (treasury_ == address(0) || agc == address(0) || jagent == address(0) || agc == jagent) revert InvalidPayment();
         treasury = payable(treasury_);
+        agcAsset = agc;
+        jagentAsset = jagent;
         _setLandPrice(agc, 380_000 ether);
         _setLandPrice(jagent, 1_600_000 ether);
         _setLandPrice(address(0), 0.002 ether);
@@ -238,13 +252,14 @@ abstract contract SoilAgeV2Core is ReentrancyGuard {
         _checkCapacity(id, 3);
         profile.claimed = true;
         uint256 firstToken = nextLand + 1;
-        for (uint256 i; i < 3; ++i) _mintPlot(id);
+        for (uint256 i; i < 3; ++i) _mintPlot(id, LandType.Starter);
         emit Claimed(id, firstToken);
     }
 
-    function _mintPlot(bytes32 id) internal returns (uint256 tokenId) {
+    function _mintPlot(bytes32 id, LandType kind) internal returns (uint256 tokenId) {
         tokenId = ++nextLand;
         plots[tokenId] = Plot(id, uint64(block.timestamp), 1, 0);
+        landTypes[tokenId] = kind;
         land.mint(msg.sender, tokenId);
     }
 
@@ -257,7 +272,15 @@ abstract contract SoilAgeV2Core is ReentrancyGuard {
         _setLandPrice(asset, price);
     }
 
+    function _paidLandType(address asset) internal view returns (LandType) {
+        if (asset == agcAsset) return LandType.Agc;
+        if (asset == jagentAsset) return LandType.Jagent;
+        if (asset == address(0)) return LandType.Bnb;
+        revert InvalidPayment();
+    }
+
     function _setLandPrice(address asset, uint256 price) internal {
+        _paidLandType(asset);
         if (asset != address(0) && price != 0 && asset.code.length == 0) revert InvalidPayment();
         landPrices[asset] = price;
         emit LandPriceChanged(asset, price);
@@ -268,10 +291,13 @@ abstract contract SoilAgeV2Core is ReentrancyGuard {
     {
         _register(id);
         if (!profiles[id].claimed) revert FreeClaimRequired();
+        LandType kind = _paidLandType(asset);
+        if (unlockedLandTypes[id][kind]) revert LandTypeAlreadyUnlocked();
         _checkCapacity(id, 1);
         uint256 price = landPrices[asset];
         if (price == 0 || price != expectedPrice || block.timestamp >= deadline) revert InvalidPayment();
 
+        unlockedLandTypes[id][kind] = true;
         if (asset == address(0)) {
             if (msg.value != price) revert InvalidPayment();
             (bool sent,) = treasury.call{value: price}("");
@@ -286,8 +312,8 @@ abstract contract SoilAgeV2Core is ReentrancyGuard {
                 || payment.balanceOf(treasury) != treasuryBefore + price) revert InvalidPayment();
         }
 
-        tokenId = _mintPlot(id);
-        emit LandPurchased(id, tokenId, asset, price);
+        tokenId = _mintPlot(id, kind);
+        emit LandPurchased(id, tokenId, asset, kind, price);
     }
 
     function changeCareer(bytes32 id, Career career) external nonReentrant {

@@ -61,14 +61,25 @@ async function test() {
         await write(farm, 'buyLand', sellerId, payment.target, price, expires);
         assert.equal(await payment.balanceOf(ops.address), price);
     }
+    assert.equal(await farm.landTypes(3), 0n);
+    assert.equal(await farm.landTypes(4), 1n);
+    assert.equal(await farm.landTypes(5), 2n);
+    assert.equal(await farm.unlockedLandTypes(sellerId, 1), true);
+    assert.equal(await farm.unlockedLandTypes(sellerId, 2), true);
+    await assert.rejects(farm.buyLand.staticCall(sellerId, agc.target, e(380_000), expires),
+        error => error.revert?.name === 'LandTypeAlreadyUnlocked');
     const native = e('0.002');
     const beforeNative = await provider.getBalance(ops.address);
     await rejects(farm, 'buyLand', sellerId, ZeroAddress, native, expires, { value: native - 1n });
     await write(farm, 'buyLand', sellerId, ZeroAddress, native, expires, { value: native });
     assert.equal(await provider.getBalance(ops.address) - beforeNative, native);
     assert.equal(await land.balanceOf(seller.address), 6n);
+    assert.equal(await farm.landTypes(6), 3n);
+    assert.equal(await farm.unlockedLandTypes(sellerId, 3), true);
+    const metadata = JSON.parse(Buffer.from((await land.tokenURI(4)).split(',')[1], 'base64'));
+    assert.equal(metadata.attributes.find(item => item.trait_type === 'LandType').value, 'AGC');
     await rejects(farm, 'buyLand', sellerId, ZeroAddress, native, expires, { value: native });
-    console.log('PASS free claim, 6-land cap, AGC/JAGENT/BNB and exact treasury receipts');
+    console.log('PASS free claim, unique AGC/JAGENT/BNB unlocks, metadata and exact treasury receipts');
 
     await rejects(farm, 'setLandPrice', agc.target, e(1));
     await write(farm.connect(ops), 'setLandPrice', agc.target, e(100));
@@ -79,6 +90,7 @@ async function test() {
     await write(agc, 'setFee');
     await rejects(farm.connect(buyer), 'buyLand', buyerId, agc.target, e(100), expires);
     assert.equal(await land.balanceOf(buyer.address), 3n);
+    assert.equal(await farm.unlockedLandTypes(buyerId, 1), false);
     assert.equal(await agc.balanceOf(buyer.address), e(100));
     await write(farm.connect(ops), 'setLandPrice', agc.target, 0);
     await rejects(farm.connect(buyer), 'buyLand', buyerId, agc.target, 0, expires);
@@ -100,13 +112,17 @@ async function test() {
     const price = e(100);
     await write(farm, 'seedSai', buyer.address, price);
     await write(sai.connect(buyer), 'approve', farm.target, price);
-    await write(farm, 'createOrder', 1, buyerId, price, 'broker.ai', expires);
+    await write(farm, 'createOrder', 4, buyerId, price, 'broker.ai', expires);
     const order = await farm.nextOrder();
     await write(farm.connect(broker), 'approveOrder', order, true);
     await write(farm.connect(buyer), 'acceptOrder', order, true);
     const supply = await sai.totalSupply();
     await write(farm, 'settleOrder', order);
-    assert.equal(await land.ownerOf(1), buyer.address);
+    assert.equal(await land.ownerOf(4), buyer.address);
+    assert.equal(await farm.landTypes(4), 1n);
+    assert.equal(await farm.unlockedLandTypes(sellerId, 1), true);
+    await assert.rejects(farm.buyLand.staticCall(sellerId, agc.target, e(380_000), expires),
+        error => error.revert?.name === 'LandTypeAlreadyUnlocked');
     assert.equal(await sai.balanceOf(seller.address), e(10_090));
     assert.equal(await sai.balanceOf(broker.address), e(8));
     assert.equal(await sai.balanceOf(ops.address), e(2));
