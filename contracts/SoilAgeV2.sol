@@ -107,16 +107,16 @@ abstract contract SoilAgeV2Core is ReentrancyGuard {
     error InvalidPayment();
     error FreeClaimRequired();
     error LandTypeAlreadyUnlocked();
-    error InvalidHarvestDelegate();
+    error InvalidFarmDelegate();
 
-    event HarvestDelegateChanged(bytes32 indexed id, address indexed delegate, uint64 expires);
+    event FarmDelegateChanged(bytes32 indexed id, address indexed delegate, uint64 expires);
     event LandPriceChanged(address indexed asset, uint256 price);
     event LandPurchased(bytes32 indexed id, uint256 indexed tokenId, address indexed asset, LandType kind, uint256 price);
     enum Career { Citizen, Farmer, Broker }
     enum Outcome { Open, Cancelled, Rejected, Settled }
     struct Profile { address wallet; address pending; uint64 changedAt; Career career; bool claimed; }
     struct Plot { bytes32 holder; uint64 checkpoint; uint8 level; uint8 waters; }
-    struct HarvestGrant { address delegate; uint64 expires; uint256 walletVersion; }
+    struct FarmGrant { address delegate; uint64 expires; uint256 walletVersion; }
     struct Order {
         bytes32 seller;
         bytes32 buyer;
@@ -143,7 +143,7 @@ abstract contract SoilAgeV2Core is ReentrancyGuard {
     SaiToken public immutable token;
     SaiLand public immutable land;
     mapping(bytes32 => Profile) public profiles;
-    mapping(bytes32 => HarvestGrant) public harvestGrants;
+    mapping(bytes32 => FarmGrant) public farmGrants;
     mapping(address => bytes32) public walletBinding;
     mapping(bytes32 => uint256) public walletVersion;
     mapping(uint256 => Plot) public plots;
@@ -340,7 +340,10 @@ abstract contract SoilAgeV2Core is ReentrancyGuard {
     }
 
     function _water(uint256 id) internal {
-        Plot storage plot = _owned(id);
+        _waterPlot(id, _owned(id));
+    }
+
+    function _waterPlot(uint256 id, Plot storage plot) internal {
         if (plot.level != 1 || plot.waters == 1) revert InvalidAction();
         if (block.timestamp < plot.checkpoint + 2 hours) revert TooEarly();
         ++plot.waters;
@@ -417,29 +420,43 @@ abstract contract SoilAgeV2Core is ReentrancyGuard {
             _harvest(ids[i], plot, msg.sender, _cycles(plot));
         }
     }
-    function setHarvestDelegate(bytes32 id, address delegate, uint64 expires) external nonReentrant {
+    function setFarmDelegate(bytes32 id, address delegate, uint64 expires) external nonReentrant {
         if (!_current(id, msg.sender)) revert InvalidIdentity();
         if (delegate == address(0)) {
-            delete harvestGrants[id];
+            delete farmGrants[id];
             expires = 0;
         } else {
-            if (expires <= block.timestamp) revert InvalidHarvestDelegate();
-            harvestGrants[id] = HarvestGrant(delegate, expires, walletVersion[id]);
+            if (expires <= block.timestamp) revert InvalidFarmDelegate();
+            farmGrants[id] = FarmGrant(delegate, expires, walletVersion[id]);
         }
-        emit HarvestDelegateChanged(id, delegate, expires);
+        emit FarmDelegateChanged(id, delegate, expires);
+    }
+
+    function _farmDelegateRecipient(bytes32 id) internal view returns (address recipient) {
+        FarmGrant storage grant = farmGrants[id];
+        recipient = profiles[id].wallet;
+        if (grant.delegate != msg.sender || block.timestamp >= grant.expires
+            || grant.walletVersion != walletVersion[id] || !_current(id, recipient)) {
+            revert InvalidFarmDelegate();
+        }
+    }
+
+    function _delegatedPlot(bytes32 id, uint256 tokenId) internal view returns (Plot storage plot) {
+        plot = plots[tokenId];
+        if (plot.holder != id) revert InvalidIdentity();
+    }
+
+    function waterFor(bytes32 id, uint256[] calldata ids) external nonReentrant {
+        _checkBatch(ids.length);
+        _farmDelegateRecipient(id);
+        for (uint256 i; i < ids.length; ++i) _waterPlot(ids[i], _delegatedPlot(id, ids[i]));
     }
 
     function harvestFor(bytes32 id, uint256[] calldata ids) external nonReentrant {
-        HarvestGrant storage grant = harvestGrants[id];
-        address recipient = profiles[id].wallet;
-        if (grant.delegate != msg.sender || block.timestamp >= grant.expires
-            || grant.walletVersion != walletVersion[id] || !_current(id, recipient)) {
-            revert InvalidHarvestDelegate();
-        }
         _checkBatch(ids.length);
+        address recipient = _farmDelegateRecipient(id);
         for (uint256 i; i < ids.length; ++i) {
-            Plot storage plot = plots[ids[i]];
-            if (plot.holder != id) revert InvalidIdentity();
+            Plot storage plot = _delegatedPlot(id, ids[i]);
             _harvest(ids[i], plot, recipient, _cycles(plot));
         }
     }

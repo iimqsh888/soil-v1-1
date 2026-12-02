@@ -96,28 +96,38 @@ async function test() {
     await rejects(farm.connect(buyer), 'buyLand', buyerId, agc.target, 0, expires);
     console.log('PASS price authorization, stale quote, underpayment, transfer fee rejection and pause');
 
+    const delegate = farm.connect(broker);
+    await assert.rejects(delegate.waterFor.staticCall(sellerId, [4]),
+        error => error.revert?.name === 'InvalidFarmDelegate');
+    const grantEnd = (await provider.getBlock('latest')).timestamp + 5 * 3600;
+    await write(farm, 'setFarmDelegate', sellerId, broker.address, grantEnd);
     await advance(3600);
-    await rejects(farm, 'water', 4);
+    await rejects(delegate, 'waterFor', sellerId, [4]);
     await advance(3600);
-    await write(farm, 'water', 4);
-    await rejects(farm, 'water', 4);
-    await advance(3600);
-    await rejects(farm, 'harvest', 4);
-    await advance(3600);
-    await assert.rejects(farm.connect(broker).harvestFor.staticCall(sellerId, [4]),
-        error => error.revert?.name === 'InvalidHarvestDelegate');
-    const grantEnd = (await provider.getBlock('latest')).timestamp + 3600;
-    await write(farm, 'setHarvestDelegate', sellerId, broker.address, grantEnd);
-    await assert.rejects(farm.connect(broker).harvestFor.staticCall(sellerId, [4, 7]),
+    await assert.rejects(delegate.waterFor.staticCall(sellerId, [4, 7]),
         error => error.revert?.name === 'InvalidIdentity');
-    await write(farm.connect(broker), 'harvestFor', sellerId, [4]);
+    await write(delegate, 'waterFor', sellerId, [4]);
+    await rejects(delegate, 'waterFor', sellerId, [4]);
+    await advance(3600);
+    await rejects(delegate, 'harvestFor', sellerId, [4]);
+    await advance(3600);
+    await assert.rejects(delegate.harvestFor.staticCall(sellerId, [4, 7]),
+        error => error.revert?.name === 'InvalidIdentity');
+    await write(delegate, 'harvestFor', sellerId, [4]);
     assert.equal(await sai.balanceOf(broker.address), 0n);
-    await write(farm, 'setHarvestDelegate', sellerId, ZeroAddress, 0);
-    await assert.rejects(farm.connect(broker).harvestFor.staticCall(sellerId, [4]),
-        error => error.revert?.name === 'InvalidHarvestDelegate');
+    await write(farm, 'setFarmDelegate', sellerId, ZeroAddress, 0);
+    for (const method of ['waterFor', 'harvestFor']) {
+        await assert.rejects(delegate[method].staticCall(sellerId, [4]),
+            error => error.revert?.name === 'InvalidFarmDelegate');
+    }
+    const shortGrant = (await provider.getBlock('latest')).timestamp + 10;
+    await write(farm, 'setFarmDelegate', sellerId, broker.address, shortGrant);
+    await advance(11);
+    await assert.rejects(delegate.waterFor.staticCall(sellerId, [5]),
+        error => error.revert?.name === 'InvalidFarmDelegate');
     assert.equal(await sai.balanceOf(seller.address), e(10_000));
     assert.equal(await sai.totalMinted(), e(10_000));
-    console.log('PASS Lv.1 hour 2 watering, hour 4 harvest, agent permission, owner-only payout and revocation');
+    console.log('PASS Agent watering and harvesting, timing, plot isolation, payout, revocation and expiry');
 
     await write(farm, 'seedSai', broker.address, e(10_000_000));
     await write(sai.connect(broker), 'approve', farm.target, e(10_000_000));
