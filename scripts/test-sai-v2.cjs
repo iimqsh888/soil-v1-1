@@ -96,15 +96,28 @@ async function test() {
     await rejects(farm.connect(buyer), 'buyLand', buyerId, agc.target, 0, expires);
     console.log('PASS price authorization, stale quote, underpayment, transfer fee rejection and pause');
 
-    for (let step = 0; step < 3; step++) {
-        await advance(3600);
-        await write(farm, 'water', 4);
-    }
     await advance(3600);
-    await write(farm, 'harvest', 4);
+    await rejects(farm, 'water', 4);
+    await advance(3600);
+    await write(farm, 'water', 4);
+    await rejects(farm, 'water', 4);
+    await advance(3600);
+    await rejects(farm, 'harvest', 4);
+    await advance(3600);
+    await assert.rejects(farm.connect(broker).harvestFor.staticCall(sellerId, [4]),
+        error => error.revert?.name === 'InvalidHarvestDelegate');
+    const grantEnd = (await provider.getBlock('latest')).timestamp + 3600;
+    await write(farm, 'setHarvestDelegate', sellerId, broker.address, grantEnd);
+    await assert.rejects(farm.connect(broker).harvestFor.staticCall(sellerId, [4, 7]),
+        error => error.revert?.name === 'InvalidIdentity');
+    await write(farm.connect(broker), 'harvestFor', sellerId, [4]);
+    assert.equal(await sai.balanceOf(broker.address), 0n);
+    await write(farm, 'setHarvestDelegate', sellerId, ZeroAddress, 0);
+    await assert.rejects(farm.connect(broker).harvestFor.staticCall(sellerId, [4]),
+        error => error.revert?.name === 'InvalidHarvestDelegate');
     assert.equal(await sai.balanceOf(seller.address), e(10_000));
     assert.equal(await sai.totalMinted(), e(10_000));
-    console.log('PASS bought land produces exactly 10,000 SAI per initial complete cycle');
+    console.log('PASS Lv.1 hour 2 watering, hour 4 harvest, agent permission, owner-only payout and revocation');
 
     await write(farm, 'seedSai', broker.address, e(10_000_000));
     await write(sai.connect(broker), 'approve', farm.target, e(10_000_000));
@@ -128,6 +141,26 @@ async function test() {
     assert.equal(await sai.balanceOf(ops.address), e(2));
     assert.equal(await sai.totalSupply(), supply);
     console.log('PASS secondary trade sends 90/8/2 to seller/broker/treasury and keeps total supply');
+
+    await write(farm, 'water', 5);
+    await advance(2 * 3600);
+    await write(farm, 'seedSai', seller.address, e(6_000_000));
+    await write(sai, 'approve', farm.target, e(1_000_000));
+    await write(farm, 'upgrade', 5);
+    assert.equal(await farm.landLevel(5), 2n);
+    await advance(4 * 3600);
+    await write(sai, 'approve', farm.target, e(5_000_000) - 1n);
+    await rejects(farm, 'upgrade', 5);
+    assert.equal(await farm.landLevel(5), 2n);
+    await write(sai, 'approve', farm.target, e(5_000_000));
+    const beforeLv3 = await farm.getEmissionState();
+    await write(farm, 'upgrade', 5);
+    const afterLv3 = await farm.getEmissionState();
+    assert.equal(await farm.landLevel(5), 3n);
+    assert.equal(afterLv3.burned - beforeLv3.burned, e(5_000_000));
+    assert.equal(afterLv3.issued - beforeLv3.issued, e(10_000));
+    console.log('PASS Lv.3 requires and burns exactly 5,000,000 SAI');
+
 }
 
 test().catch(error => {

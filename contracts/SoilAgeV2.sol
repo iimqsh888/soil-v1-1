@@ -107,13 +107,16 @@ abstract contract SoilAgeV2Core is ReentrancyGuard {
     error InvalidPayment();
     error FreeClaimRequired();
     error LandTypeAlreadyUnlocked();
+    error InvalidHarvestDelegate();
 
+    event HarvestDelegateChanged(bytes32 indexed id, address indexed delegate, uint64 expires);
     event LandPriceChanged(address indexed asset, uint256 price);
     event LandPurchased(bytes32 indexed id, uint256 indexed tokenId, address indexed asset, LandType kind, uint256 price);
     enum Career { Citizen, Farmer, Broker }
     enum Outcome { Open, Cancelled, Rejected, Settled }
     struct Profile { address wallet; address pending; uint64 changedAt; Career career; bool claimed; }
     struct Plot { bytes32 holder; uint64 checkpoint; uint8 level; uint8 waters; }
+    struct HarvestGrant { address delegate; uint64 expires; uint256 walletVersion; }
     struct Order {
         bytes32 seller;
         bytes32 buyer;
@@ -140,6 +143,7 @@ abstract contract SoilAgeV2Core is ReentrancyGuard {
     SaiToken public immutable token;
     SaiLand public immutable land;
     mapping(bytes32 => Profile) public profiles;
+    mapping(bytes32 => HarvestGrant) public harvestGrants;
     mapping(address => bytes32) public walletBinding;
     mapping(bytes32 => uint256) public walletVersion;
     mapping(uint256 => Plot) public plots;
@@ -337,8 +341,8 @@ abstract contract SoilAgeV2Core is ReentrancyGuard {
 
     function _water(uint256 id) internal {
         Plot storage plot = _owned(id);
-        if (plot.level != 1 || plot.waters == 3) revert InvalidAction();
-        if (block.timestamp < plot.checkpoint + 1 hours) revert TooEarly();
+        if (plot.level != 1 || plot.waters == 1) revert InvalidAction();
+        if (block.timestamp < plot.checkpoint + 2 hours) revert TooEarly();
         ++plot.waters;
         plot.checkpoint = uint64(block.timestamp);
         emit Watered(id, plot.waters);
@@ -347,7 +351,7 @@ abstract contract SoilAgeV2Core is ReentrancyGuard {
     function _cycles(Plot storage plot) internal view returns (uint256) {
         if (plot.level == 0) return 0;
         uint256 elapsed = block.timestamp - plot.checkpoint;
-        if (plot.level == 1) return plot.waters == 3 && elapsed >= 1 hours ? 1 : 0;
+        if (plot.level == 1) return plot.waters == 1 && elapsed >= 2 hours ? 1 : 0;
         if (plot.level == 2) return elapsed >= 4 hours ? 1 : 0;
         return elapsed / 4 hours;
     }
@@ -389,7 +393,7 @@ abstract contract SoilAgeV2Core is ReentrancyGuard {
         Plot storage plot = _owned(id);
         if (plot.level == 3) revert InvalidAction();
         _harvest(id, plot, msg.sender, _cycles(plot));
-        uint256 cost = plot.level == 1 ? 1_000_000 ether : 100_000_000 ether;
+        uint256 cost = plot.level == 1 ? 1_000_000 ether : 5_000_000 ether;
         token.burnFrom(msg.sender, cost);
         ++plot.level;
         emit Upgraded(id, plot.level);
@@ -413,6 +417,33 @@ abstract contract SoilAgeV2Core is ReentrancyGuard {
             _harvest(ids[i], plot, msg.sender, _cycles(plot));
         }
     }
+    function setHarvestDelegate(bytes32 id, address delegate, uint64 expires) external nonReentrant {
+        if (!_current(id, msg.sender)) revert InvalidIdentity();
+        if (delegate == address(0)) {
+            delete harvestGrants[id];
+            expires = 0;
+        } else {
+            if (expires <= block.timestamp) revert InvalidHarvestDelegate();
+            harvestGrants[id] = HarvestGrant(delegate, expires, walletVersion[id]);
+        }
+        emit HarvestDelegateChanged(id, delegate, expires);
+    }
+
+    function harvestFor(bytes32 id, uint256[] calldata ids) external nonReentrant {
+        HarvestGrant storage grant = harvestGrants[id];
+        address recipient = profiles[id].wallet;
+        if (grant.delegate != msg.sender || block.timestamp >= grant.expires
+            || grant.walletVersion != walletVersion[id] || !_current(id, recipient)) {
+            revert InvalidHarvestDelegate();
+        }
+        _checkBatch(ids.length);
+        for (uint256 i; i < ids.length; ++i) {
+            Plot storage plot = plots[ids[i]];
+            if (plot.holder != id) revert InvalidIdentity();
+            _harvest(ids[i], plot, recipient, _cycles(plot));
+        }
+    }
+
     function batchUpgrade(uint256[] calldata ids) external nonReentrant {
         _checkBatch(ids.length);
         for (uint256 i; i < ids.length; ++i) _upgrade(ids[i]);
@@ -425,7 +456,7 @@ abstract contract SoilAgeV2Core is ReentrancyGuard {
         Plot storage current = plots[id];
         if (current.level == 0) revert InvalidAction();
         plot = current;
-        next = uint256(plot.checkpoint) + (plot.level == 1 ? 1 hours : 4 hours);
+        next = uint256(plot.checkpoint) + (plot.level == 1 ? 2 hours : 4 hours);
         cycles = _cycles(current);
         if (cycles != 0) (reward,,) = _quote(cycles);
     }
