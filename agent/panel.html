@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SOILS 土壤纪元</title>
+<style>
+:root{font:15px/1.5 system-ui,sans-serif;color:#16281e;color-scheme:light}
+*{box-sizing:border-box}body{margin:0;padding:4px;background:transparent}
+main{background:#f4f8f4;border:1px solid #dce7df;border-radius:22px;padding:16px}
+h1,h2,h3,p{margin:0}h1{font-size:1.45rem}h3{font-size:1rem}p{margin-top:.35rem}.muted{color:#506259}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:#e6eee8;border-radius:14px;padding:4px;margin:14px 0}
+button,input{font:inherit;min-height:44px;border:1px solid #cddbd1;border-radius:10px;background:#fff;color:inherit;padding:0 10px}
+button{cursor:pointer}button:disabled{opacity:.5;cursor:default}button[aria-pressed=true]{color:#087653;background:#fff;font-weight:700;border-color:#dce7df}
+.primary{background:#087653;color:#fff;border-color:#087653}button:focus-visible,input:focus-visible{outline:2px solid #087653;outline-offset:2px}
+.actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:12px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:8px}
+article,pre{border:1px solid #dce7df;background:#fff;border-radius:14px;padding:12px;overflow-wrap:anywhere}
+dl{display:grid;grid-template-columns:1fr auto;gap:6px;margin:8px 0 0}dd{margin:0;text-align:right;color:#087653}
+pre{white-space:pre-wrap;max-height:15rem;overflow:auto}#status{overflow-wrap:anywhere}#market-form input{min-width:0;max-width:10rem}
+</style>
+<main>
+<header><h1>SOILS 土壤纪元</h1><p class="muted" id="identity">等待读取 BSC 主网农场…</p></header>
+<nav aria-label="土壤纪元功能">
+<button type="button" data-tab="farm" aria-pressed="true">农场</button>
+<button type="button" data-tab="market" aria-pressed="false">市场</button>
+<button type="button" data-tab="career" aria-pressed="false">职业</button>
+<button type="button" data-tab="world" aria-pressed="false">世界</button>
+</nav>
+<p id="status" role="status"></p>
+<section id="farm"><div class="actions" id="farm-actions"></div><div id="plots" class="grid"></div></section>
+<section id="market" hidden>
+<form id="market-form" class="actions"><label for="order-id">订单编号</label><input id="order-id" type="text" inputmode="numeric" pattern="[1-9][0-9]*" required><button>查询订单</button></form>
+<p id="order-result"></p>
+</section>
+<section id="career" hidden><div id="roles" class="grid"></div></section>
+<section id="world" hidden><dl id="emissions"></dl></section>
+<section id="transaction" hidden><h2>待确认交易</h2><p>请在钱包中核对并确认。此卡片只生成未签名交易。</p><pre id="preview"></pre><div id="transaction-actions" class="actions"></div></section>
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const tabs = [...document.querySelectorAll('[data-tab]')];
+const pending = new Map();
+const careers = ['平民', '农场主', '经纪人'];
+const zero = /^0x0+$/;
+let sequence = 0;
+let state;
+function send(method, params, id) {
+    parent.postMessage({ jsonrpc: '2.0', method, params, ...(id === undefined ? {} : { id }) }, '*');
+}
+function request(method, params) {
+    const id = ++sequence;
+    return new Promise((resolve, reject) => {
+        const timeout = setTimeout(() => {
+            pending.delete(id);
+            reject(new Error('Agent 客户端暂未响应。'));
+        }, 20000);
+        pending.set(id, message => {
+            clearTimeout(timeout);
+            if (message.error) reject(new Error(message.error.message));
+            else resolve(message.result);
+        });
+        send(method, params, id);
+    });
+}
+function data(result) {
+    const text = result?.content?.find(item => item.type === 'text')?.text;
+    if (result?.isError) throw new Error(text || '操作失败。');
+    return result.structuredContent ?? JSON.parse(text);
+}
+async function call(name, args) {
+    return data(await request('tools/call', { name: 'soils_' + name, arguments: args }));
+}
+function node(tag, text) {
+    const element = document.createElement(tag);
+    element.textContent = text;
+    return element;
+}
+function action(label, handler, disabled = false) {
+    const button = node('button', label);
+    button.type = 'button';
+    button.disabled = disabled;
+    button.onclick = async () => {
+        button.disabled = true;
+        $('status').textContent = '处理中…';
+        try {
+            await handler();
+            $('status').textContent = '';
+        } catch (error) {
+            $('status').textContent = error.message;
+        } finally {
+            button.disabled = false;
+        }
+    };
+    return button;
+}
+function soil(value) {
+    const units = BigInt(value);
+    const base = 10n ** 18n;
+    const fraction = String(units % base).padStart(18, '0').replace(/0+$/, '');
+    return (units / base).toLocaleString('en-US') + (fraction ? '.' + fraction : '') + ' SOIL';
+}
+function useTab(name) {
+    for (const tab of tabs) {
+        const active = tab.dataset.tab === name;
+        tab.setAttribute('aria-pressed', String(active));
+        $(tab.dataset.tab).hidden = !active;
+    }
+}
+async function prepare(name, args) {
+    $('transaction').hidden = true;
+    const result = await call(name, { from: state.wallet, ...args });
+    $('preview').textContent = JSON.stringify(result, null, 2);
+    $('transaction-actions').replaceChildren(action('发给 Agent 核对', async () => {
+        await request('ui/message', { role: 'user', content: [{ type: 'text', text:
+            '请核对这笔 SOILS 未签名交易并展示钱包预览。等我明确确认后才可提交。\n' + JSON.stringify(result) }] });
+    }));
+    $('transaction').hidden = false;
+}
+function render(snapshot) {
+    state = snapshot;
+    const identity = snapshot.plots.displayName || snapshot.wallet;
+    const valid = !zero.test(snapshot.id);
+    $('identity').textContent = identity + ' · ' + (snapshot.profile ? careers[Number(snapshot.profile.career)] : '未登记') + ' · BSC 主网';
+    const items = snapshot.plots.records;
+    const canWater = item => item.plot.level === '1' && item.plot.waters === '0' && Number(item.next) <= snapshot.timestamp;
+    const ready = item => BigInt(item.cycles) > 0n;
+    const batch = (label, name, predicate, extra = {}) => {
+        const ids = items.filter(predicate).map(item => item.id);
+        return action(label, () => prepare(name, { ids, ...extra }), !ids.length);
+    };
+    const upgradable = item => ready(item) && BigInt(item.plot.level) < 3n;
+    const upgradeLimit = items.filter(upgradable).reduce((sum, item) =>
+        sum + (item.plot.level === '1' ? 1000000n : 5000000n) * 10n ** 18n, 0n);
+    $('farm-actions').replaceChildren(
+        action('领取三块地', () => prepare('claim', { id: snapshot.id }), !valid || !!snapshot.profile?.claimed),
+        batch('批量浇水', 'batch_water', canWater),
+        batch('批量收获', 'batch_harvest', ready),
+        batch('批量升级', 'batch_upgrade', upgradable, { maxSpendWei: String(upgradeLimit) }),
+        action('刷新农场', async () => render(await call('panel', { wallet: snapshot.wallet })))
+    );
+    $('farm-actions').firstChild.className = 'primary';
+    $('plots').replaceChildren(...items.map(item => {
+        const card = node('article', '');
+        const remaining = Math.max(0, Math.ceil((Number(item.next) - snapshot.timestamp) / 60));
+        card.append(node('h3', '🟫 #' + item.id + ' · Lv.' + item.plot.level),
+            node('p', item.plot.level === '1' ? '浇水进度 ' + item.plot.waters + ' / 1' : '自然生长'),
+            node('p', ready(item) ? '可收获 ' + soil(item.reward) : (remaining ? '约 ' + remaining + ' 分钟后可操作' : '可浇水')));
+        return card;
+    }));
+    if (!items.length) $('plots').append(node('p', '这个钱包当前没有土地。'));
+    $('roles').replaceChildren(...careers.map((label, career) => {
+        const card = node('article', '');
+        const cost = [0n, 5000000n, 10000000n][career] * 10n ** 18n;
+        card.append(node('h3', label), node('p', '转职销毁 ' + soil(cost)),
+            action('准备转职', () => prepare('profession', { id: snapshot.id, career: String(career), maxSpendWei: String(cost) }),
+                !valid || Number(snapshot.profile?.career ?? 0) === career || BigInt(snapshot.balance) < cost));
+        return card;
+    }));
+    const labels = { issued: '历史累计发行', circulating: '流通供应', burned: '累计销毁', reward: '当前每周期奖励', next: '下一减半阈值' };
+    $('emissions').replaceChildren(...Object.entries(labels).flatMap(([field, label]) =>
+        [node('dt', label), node('dd', soil(snapshot.world[field]))]));
+}
+for (const tab of tabs) tab.onclick = () => useTab(tab.dataset.tab);
+$('market-form').onsubmit = async event => {
+    event.preventDefault();
+    $('order-result').textContent = '查询中…';
+    try {
+        const order = await call('order', { orderId: $('order-id').value });
+        $('order-result').textContent = order.tokenId === '0' ? '未找到订单。' :
+            '地块 #' + order.tokenId + ' · ' + soil(order.price) + ' · 经纪人 ' + (order.brokerName || '未读取到 .ai') +
+            ' · ' + (order.approved ? '经纪人已批准' : '待经纪人批准') + ' · ' + (order.accepted ? '接收方已确认' : '待接收方确认');
+    } catch (error) {
+        $('order-result').textContent = error.message;
+    }
+};
+window.addEventListener('message', event => {
+    if (event.source !== parent) return;
+    const message = event.data;
+    if (message?.jsonrpc !== '2.0') return;
+    if (pending.has(message.id)) {
+        const resolve = pending.get(message.id);
+        pending.delete(message.id);
+        resolve(message);
+    } else if (message.method === 'ui/notifications/tool-result') {
+        try { render(data(message.params)); }
+        catch (error) { $('status').textContent = error.message; }
+    }
+});
+request('ui/initialize', { appInfo: { name: 'SOILS 土壤纪元', version: '1.0.0' }, appCapabilities: {}, protocolVersion: '2026-01-26' })
+    .then(() => send('ui/notifications/initialized', {}))
+    .catch(error => { $('status').textContent = error.message; });
+</script>
+</html>

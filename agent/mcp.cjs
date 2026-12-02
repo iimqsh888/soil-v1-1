@@ -1,3 +1,5 @@
+const { readFileSync } = require('node:fs');
+const { join } = require('node:path');
 const readline = require('node:readline');
 const { Contract, JsonRpcProvider, ZeroAddress, ZeroHash, id: hashHandle, getAddress, toQuantity, formatEther } = require('ethers');
 const schema = require('./tools.json');
@@ -31,6 +33,12 @@ tools.push(
     }),
     extra('receipt', 'Confirm inclusion and show decoded SOILS events.', { hash: string('Transaction hash') })
 );
+
+const panelUri = 'ui://soils/farm.html';
+const panelResource = { uri: panelUri, name: 'SOILS 土壤纪元', mimeType: 'text/html;profile=mcp-app' };
+const panelTool = extra('panel', 'Show the interactive Soil Age card for a public BSC wallet address.', { wallet: string('Public BSC wallet address') });
+panelTool._meta = { ui: { resourceUri: panelUri } };
+tools.push(panelTool);
 
 async function context() {
     const config = {
@@ -137,8 +145,8 @@ async function orderNames(registry, order) {
     return { ...order, sellerName, buyerName, brokerName };
 }
 
-async function invoke(tool, args) {
-    const ctx = await context();
+async function invoke(tool, args, ctx = null) {
+    ctx ??= await context();
     const { farm, provider, land, identity, registry } = ctx;
     if (tool.mode === 'prepare') return prepare(tool, args, ctx);
     if (tool.mode === 'read') {
@@ -166,6 +174,16 @@ async function invoke(tool, args) {
             return { id, ...(await farm.getLandState(id)).toObject(true) };
         }));
         return { displayName: await displayName(registry, wallet), count, records, hasMore: start + BigInt(length) < count };
+    }
+    if (tool.name === 'soils_panel') {
+        const wallet = getAddress(args.wallet);
+        const [id, plots, world, block, balance] = await Promise.all([
+            farm.walletBinding(wallet), invoke({ name: 'soils_lands' }, { wallet, page: '0' }, ctx),
+            farm.getEmissionState(), provider.getBlock('latest'), ctx.token.balanceOf(wallet)
+        ]);
+        const profile = id === ZeroHash ? null : (await farm.profiles(id)).toObject(true);
+        const identityId = id === ZeroHash ? await farm.identityOf(wallet) : id;
+        return { wallet, id: identityId, profile, plots, world: world.toObject(true), timestamp: block.timestamp, balance, chainId: ctx.chainId };
     }
     if (tool.name === 'soils_broker_inbox') {
         const end = args.endBlock === 'latest' ? await provider.getBlockNumber() : Number(amount(args, 'endBlock'));
@@ -201,16 +219,22 @@ input.on('line', async line => {
     if (method === 'initialize') {
         const supported = ['2024-11-05', '2025-03-26', '2025-06-18', '2025-11-25'];
         return reply(id, { protocolVersion: supported.includes(params?.protocolVersion) ? params.protocolVersion : supported.at(-1),
-            capabilities: { tools: {} }, serverInfo: { name: 'soils-soil-age', version: '1.0.0' } });
+            capabilities: { tools: {}, resources: {} }, serverInfo: { name: 'soils-soil-age', version: '1.0.0' } });
     }
     if (method === 'ping') return reply(id, {});
+    if (method === 'resources/list') return reply(id, { resources: [panelResource] });
+    if (method === 'resources/read') {
+        if (params?.uri !== panelUri) return protocolError(id, -32602, 'Resource not found');
+        return reply(id, { contents: [{ ...panelResource, text: readFileSync(join(__dirname, 'panel.html'), 'utf8') }] });
+    }
     if (method === 'tools/list') return reply(id, { tools: tools.map(({ method, mode, ...tool }) => tool) });
     if (method !== 'tools/call') return protocolError(id, -32601, 'Method not found');
     const tool = tools.find(item => item.name === params?.name);
     if (!tool) return protocolError(id, -32602, 'Tool not found');
     try {
         const result = await invoke(tool, params.arguments ?? {});
-        return reply(id, { content: [{ type: 'text', text: serialize(result) }] });
+        return reply(id, { content: [{ type: 'text', text: serialize(result) }],
+            ...(tool === panelTool ? { structuredContent: JSON.parse(serialize(result)) } : {}) });
     } catch (error) {
         return reply(id, { isError: true, content: [{ type: 'text', text: error.shortMessage ?? error.message }] });
     }
