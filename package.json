@@ -6,7 +6,8 @@
     "build": "node scripts/compile.cjs",
     "test": "node scripts/test.cjs",
     "deploy:testnet": "node scripts/deploy.cjs",
-    "test:identity-fork": "node scripts/identity-fork.cjs"
+    "test:identity-fork": "node scripts/identity-fork.cjs",
+    "test:v2": "node scripts/test-sai-v2.cjs"
   },
   "dependencies": {
     "@openzeppelin/contracts": "5.2.0",
