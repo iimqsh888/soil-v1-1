@@ -1,0 +1,22 @@
+:root{color-scheme:light;font:100%/1.55 system-ui,sans-serif;color:#141915;background:#f0f5f1}
+*{box-sizing:border-box}[hidden]{display:none!important}
+main{max-width:48rem;margin:auto;padding:1.25rem 1rem 3rem}
+header{display:flex;gap:.45rem;align-items:center;font-weight:900;font-size:1.5rem}
+h1{font-size:clamp(2rem,7vw,3.45rem);letter-spacing:-.045em;line-height:1.15;margin:.7rem 0 .25rem}
+h2{font-size:1.22rem;margin:0}
+p{margin:.45rem 0 .8rem}
+.intro,p{color:#49584e}
+.card{padding:1.15rem 1.25rem;margin-top:.9rem;background:#fff;border-radius:16px;border:1px solid #dbe7de;box-shadow:4px 5px 18px #173d2310}
+.actions{display:flex;flex-wrap:wrap;gap:.5rem;margin:.75rem 0}
+button,input,select{font:inherit}
+button{min-height:44px;padding:.55rem .9rem;border:1px solid #087653;border-radius:10px;background:#087653;color:#fff;font-weight:700;cursor:pointer}
+button.secondary{background:#ecf6ef;color:#0c563d;border-color:#bedcc8}
+button:disabled{cursor:default;opacity:.48}
+a{color:#087653}
+a,dd,#account,#status{overflow-wrap:anywhere}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #087653;outline-offset:3px}
+form{display:grid;gap:.4rem;margin-top:.75rem;max-width:34rem}
+input,select{min-width:0;padding:.5rem .6rem;border:1px solid #a6baad;border-radius:8px;color:#141915;background:#fff}
+form button{justify-self:start;margin-top:.3rem}
+dt{font-weight:700}dd{margin:0 0 .65rem;font-variant-numeric:tabular-nums}
+summary{cursor:pointer;font-weight:700}

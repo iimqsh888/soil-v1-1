@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "soils": {
+      "command": "node",
+      "args": ["/absolute/path/soils/agent/mcp.cjs"],
+      "env": {
+        "SOILS_RPC_URL": "",
+        "SOILS_CHAIN_ID": "",
+        "SOILS_FARM_ADDRESS": ""
+      }
+    }
+  }
+}

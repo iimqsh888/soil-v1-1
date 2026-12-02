@@ -1,0 +1,17 @@
+{
+  "name": "soils-soil-age",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "node scripts/compile.cjs",
+    "test": "node scripts/test.cjs",
+    "deploy:testnet": "node scripts/deploy.cjs",
+    "test:identity-fork": "node scripts/identity-fork.cjs"
+  },
+  "dependencies": {
+    "@openzeppelin/contracts": "5.2.0",
+    "ethers": "6.13.5",
+    "solc": "0.8.28",
+    "ganache": "7.9.2"
+  }
+}

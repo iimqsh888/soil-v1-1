@@ -1,0 +1,8 @@
+# Include these routes inside the existing HTTPS site's route block,
+# before its catch-all handler.
+redir /soils /soils/ 308
+
+handle_path /soils/* {
+    root * /var/www/soils/current
+    file_server
+}

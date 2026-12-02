@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#f0f5f1">
+<meta name="description" content="SOILS 土壤纪元 V1.0.1 BSC 主网部署">
+<title>SOILS · BSC 主网部署</title>
+<link rel="icon" href="./soils-logo.png">
+<link rel="stylesheet" href="./style.css">
+<script type="module" src="./app.js"></script>
+</head>
+<body>
+<main>
+  <header><img src="./soils-logo.png" alt="" width="48" height="48"><strong>SOILS</strong></header>
+  <h1>BSC 主网部署</h1>
+  <p class="intro">土壤纪元 V1.0.1 · 单笔部署 · BNB Smart Chain（56）</p>
+  <section class="card">
+    <h2>连接部署钱包</h2>
+    <p>使用支持 BSC 的钱包内置浏览器或浏览器扩展。部署需要一笔主网交易，Gas 以 BNB 支付。</p>
+    <div class="actions"><button id="connect">连接钱包</button><button id="switch" class="secondary" hidden>切换到 BSC 主网</button></div>
+    <p id="account" aria-live="polite"></p>
+    <p id="status" role="status">等待连接钱包</p>
+  </section>
+  <section class="card">
+    <h2>部署土壤纪元</h2>
+    <p>核心合约直接查询官方 Agent ID 注册表，并在一笔交易中创建 SOIL 与土地 NFT。初始发行量为 0。</p>
+    <div class="actions"><button id="farm" disabled>钱包签名部署</button></div>
+    <p id="farm-detail">等待前置检查</p>
+    <p id="farm-tx"></p>
+  </section>
+  <section class="card" id="resume" hidden>
+    <h2>查看回执或恢复部署</h2>
+    <p>可刷新当前回执，或用同一钱包恢复之前广播的部署交易。</p>
+    <div class="actions"><button type="button" id="refresh" class="secondary">刷新回执</button></div>
+    <form id="recover">
+      <label for="hash">交易哈希</label>
+      <input id="hash" required pattern="0x[0-9a-fA-F]{64}" autocomplete="off" placeholder="0x…">
+      <button class="secondary">验证并恢复</button>
+    </form>
+  </section>
+  <section class="card" id="result" hidden>
+    <h2>链上部署地址</h2>
+    <dl id="addresses"></dl>
+    <button id="download" class="secondary">下载地址清单</button>
+  </section>
+  <details class="card">
+    <summary>发布版本与字节码校验</summary>
+    <p>升级与转职费销毁。土地交易分账为 90%／8%／2%，最后 2% 销毁。</p>
+    <dl id="fingerprints"></dl>
+  </details>
+</main>
+</body>
+</html>

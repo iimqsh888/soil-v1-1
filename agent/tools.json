@@ -1,0 +1,422 @@
+{
+  "version": "1.0.0",
+  "deployment": "deployment.json",
+  "abi": "abi/SoilAge.json",
+  "tools": [
+    {
+      "name": "register",
+      "method": "register",
+      "mutability": "nonpayable",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "bytes32"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "claim",
+      "method": "claimLand",
+      "mutability": "nonpayable",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "bytes32"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "migrate",
+      "method": "migrate",
+      "mutability": "nonpayable",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "bytes32"
+          },
+          "maximum": {
+            "type": "string",
+            "description": "uint256"
+          }
+        },
+        "required": [
+          "id",
+          "maximum"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "status",
+      "method": "getLandState",
+      "mutability": "view",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "uint256"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "water",
+      "method": "water",
+      "mutability": "nonpayable",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "uint256"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "harvest",
+      "method": "harvest",
+      "mutability": "nonpayable",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "uint256"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "upgrade",
+      "method": "upgrade",
+      "mutability": "nonpayable",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "uint256"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "batch_water",
+      "method": "batchWater",
+      "mutability": "nonpayable",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "description": "uint256[]",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "batch_harvest",
+      "method": "batchHarvest",
+      "mutability": "nonpayable",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "description": "uint256[]",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "batch_upgrade",
+      "method": "batchUpgrade",
+      "mutability": "nonpayable",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "description": "uint256[]",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "profession",
+      "method": "changeCareer",
+      "mutability": "nonpayable",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "bytes32"
+          },
+          "career": {
+            "type": "string",
+            "description": "uint8"
+          }
+        },
+        "required": [
+          "id",
+          "career"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "profile",
+      "method": "profiles",
+      "mutability": "view",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "arg0": {
+            "type": "string",
+            "description": "bytes32"
+          }
+        },
+        "required": [
+          "arg0"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "offer",
+      "method": "createOrder",
+      "mutability": "nonpayable",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "tokenId": {
+            "type": "string",
+            "description": "uint256"
+          },
+          "buyer": {
+            "type": "string",
+            "description": "bytes32"
+          },
+          "price": {
+            "type": "string",
+            "description": "uint256"
+          },
+          "brokerName": {
+            "type": "string",
+            "description": "string"
+          },
+          "expires": {
+            "type": "string",
+            "description": "uint64"
+          }
+        },
+        "required": [
+          "tokenId",
+          "buyer",
+          "price",
+          "brokerName",
+          "expires"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "order",
+      "method": "getOrder",
+      "mutability": "view",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string",
+            "description": "uint256"
+          }
+        },
+        "required": [
+          "orderId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "broker_approve",
+      "method": "approveOrder",
+      "mutability": "nonpayable",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "uint256"
+          },
+          "approved": {
+            "type": "boolean",
+            "description": "bool"
+          }
+        },
+        "required": [
+          "id",
+          "approved"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "broker_reject",
+      "method": "rejectOrder",
+      "mutability": "nonpayable",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "uint256"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "accept",
+      "method": "acceptOrder",
+      "mutability": "nonpayable",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "uint256"
+          },
+          "accepted": {
+            "type": "boolean",
+            "description": "bool"
+          }
+        },
+        "required": [
+          "id",
+          "accepted"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "settle",
+      "method": "settleOrder",
+      "mutability": "nonpayable",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "uint256"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "cancel",
+      "method": "cancelOrder",
+      "mutability": "nonpayable",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "uint256"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "world",
+      "method": "getEmissionState",
+      "mutability": "view",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "broker_inbox": {
+    "event": "OrderCreated",
+    "indexedFilter": "broker",
+    "verifyWith": "getOrder"
+  },
+  "land_list": {
+    "abi": "abi/SoilLand.json",
+    "methods": [
+      "balanceOf",
+      "tokenOfOwnerByIndex"
+    ],
+    "verifyWith": "getLandState"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "chainId": 56,
+  "soilAge": "0x3D4141E407A4dD3Ea205F1d2a708Cb3022E08293",
+  "identity": "0x3D4141E407A4dD3Ea205F1d2a708Cb3022E08293",
+  "registry": "0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F",
+  "token": "0xF2e0999a695D42F0Ed9fD46EE416BD42Cd9BEc3A",
+  "land": "0xAd25859dF5715cdb79B2D9Fb8bB99F80D596d496",
+  "rpcUrl": "https://bsc-dataseed.bnbchain.org",
+  "verifiedAtBlock": 136941805,
+  "runtimeKeccak256": {
+    "soilAge": "0x6d7c91c3fffa2e294c420b99e2f1b2cc18618d49586168b69915c5a54d592a93",
+    "token": "0xce90006881c2daa5d88e0a378bc744fa5253bb22e2a9dc1a0c68fbd07182127d",
+    "land": "0xf9a17acd126d22dc70473476fe2b3a7d3219add5da492d187c6d53ac367b805f"
+  }
+}
