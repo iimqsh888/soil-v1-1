@@ -35,7 +35,7 @@ async function test() {
     const farm = await deploy('SaiV2Harness', adapter.target, ops.address, agc.target, jagent.target);
     const sai = new Contract(await farm.token(), output[production].SaiToken.abi, seller);
     const land = new Contract(await farm.land(), output[production].SaiLand.abi, seller);
-    assert.equal(await sai.symbol(), 'SAI');
+    assert.equal(await sai.symbol(), 'SOIL');
     assert.equal(await sai.totalSupply(), 0n);
     assert.equal(await farm.BASE(), e(10_000));
     assert.equal(await farm.HOLDING_LIMIT(), 6n);
@@ -169,7 +169,7 @@ async function test() {
     assert.equal(await farm.landLevel(5), 3n);
     assert.equal(afterLv3.burned - beforeLv3.burned, e(5_000_000));
     assert.equal(afterLv3.issued - beforeLv3.issued, e(10_000));
-    console.log('PASS Lv.3 requires and burns exactly 5,000,000 SAI');
+    console.log('PASS Lv.3 requires and burns exactly 5,000,000 SOIL');
 
 }
 
