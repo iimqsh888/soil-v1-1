@@ -8,7 +8,7 @@
 <title>SOILS · 土壤纪元</title>
 <link rel="icon" type="image/png" href="soils-logo.png">
 <link rel="stylesheet" href="style.css?release=paid-prompts">
-<script type="module" src="app.js?release=halving"></script>
+<script type="module" src="app.js?release=demo-prompt"></script>
 <script type="module" src="copy.js?release=clipboard-click"></script>
 </head>
 <body>
@@ -68,7 +68,7 @@
       <div class="console-body">
         <div class="session">
           <span id="connection">本地规则演示 · 不产生链上资产</span>
-          <button id="wallet" class="outline">连接钱包</button>
+          <button type="button" class="outline" data-copy="home-agent-prompt" data-copy-status="skill-copy-feedback">复制 Agent 提示词</button>
           <button id="advance" class="outline">推进演示时间 1 小时</button>
         </div>
         <p id="status" role="status" hidden></p>

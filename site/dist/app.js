@@ -133,7 +133,8 @@ async function run(action) {
     if (busy) return;
     busy = true;
     document.querySelector('.console').setAttribute('aria-busy', 'true');
-    $('wallet').disabled = true;
+    const walletButton = $('wallet');
+    if (walletButton) walletButton.disabled = true;
     notice('');
     try {
         await action();
@@ -150,7 +151,7 @@ async function run(action) {
     } finally {
         busy = false;
         document.querySelector('.console').removeAttribute('aria-busy');
-        $('wallet').disabled = false;
+        if (walletButton) walletButton.disabled = false;
     }
 }
 function demoPlot(plot) {
@@ -518,7 +519,8 @@ document.querySelectorAll('[data-tab]').forEach(control => control.onclick = () 
     document.querySelectorAll('.pane').forEach(pane => { pane.hidden = pane.id !== control.dataset.tab; });
     run(async () => {});
 });
-$('wallet').onclick = () => run(connect);
+const walletButton = $('wallet');
+if (walletButton) walletButton.onclick = () => run(connect);
 $('advance').onclick = () => run(() => { demo.time++; notice(t('演示已推进至第 ') + demo.time + t(' 小时。')); });
 $('claim').onclick = () => run(() => {
     if (chain) return send('claimLand', [agentId()]);

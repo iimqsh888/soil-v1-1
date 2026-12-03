@@ -8,7 +8,7 @@
 <title>SOILS · Soil Age</title>
 <link rel="icon" type="image/png" href="soils-logo.png">
 <link rel="stylesheet" href="style.css?release=paid-prompts">
-<script type="module" src="app.js?release=halving"></script>
+<script type="module" src="app.js?release=demo-prompt"></script>
 <script type="module" src="copy.js?release=clipboard-click"></script>
 </head>
 <body>
@@ -68,7 +68,7 @@
       <div class="console-body">
         <div class="session">
           <span id="connection">Local demo · no on-chain assets</span>
-          <button id="wallet" class="outline">Connect Wallet</button>
+          <button type="button" class="outline" data-copy="home-agent-prompt" data-copy-status="skill-copy-feedback">Copy Agent Prompt</button>
           <button id="advance" class="outline">Advance demo by 1 hour</button>
         </div>
         <p id="status" role="status" hidden></p>
